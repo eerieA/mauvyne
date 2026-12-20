@@ -1,10 +1,14 @@
 import { autocompletion, acceptCompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete'
+import { syntaxTree } from '@codemirror/language'
 import { keymap } from '@codemirror/view'
 import type { Extension } from '@codemirror/state'
 import type { Note } from '../lib/storage'
 
 export function __wikilinkCompletionSource(getNotes: () => Note[]) {
   return (context: CompletionContext): CompletionResult | null => {
+    const node = syntaxTree(context.state).resolveInner(context.pos, -1)
+    if (node.name === 'FencedCode' || node.name === 'CodeText') return null
+
     const match = context.matchBefore(/\[\[[^\]]*/)
     if (!match) return null
 

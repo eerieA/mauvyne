@@ -34,7 +34,7 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 - Type a few characters to filter — verify the list narrows to matching note titles.
 - Select a note from the picker (Enter or click). Verify the inserted text is `[[uuid]]` (not `[[Title]]`) and the preview immediately renders it as a blue wikilink with the note's display title.
 - Press Escape while the picker is open — verify it dismisses without inserting anything.
-- Type `[[` inside a fenced code block (` ``` ` ... ` ``` `). Verify the picker does **not** appear. *(Known gap — not yet implemented; expect picker to appear.)*
+- Type `[[` inside a fenced code block (` ``` ` ... ` ``` `). Verify the picker does **not** appear.
 
 ## 6. Wikilink navigation — shallow to deep
 
