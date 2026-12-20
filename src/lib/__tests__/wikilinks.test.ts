@@ -86,3 +86,12 @@ describe('normaliseWikilinks', () => {
     expect(twice).toBe(once)
   })
 })
+
+describe('processWikilinks escaping', () => {
+  it('escapes HTML in the note title', () => {
+    const notes = [note('id-1', '<b>x</b> & "y"')]
+    const result = processWikilinks('<p>[[id-1]]</p>', notes)
+    expect(result).toContain('>&lt;b&gt;x&lt;/b&gt; &amp; &quot;y&quot;<')
+    expect(result).not.toContain('<b>')
+  })
+})

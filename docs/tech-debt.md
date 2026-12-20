@@ -17,6 +17,7 @@
 | 11 | Undo history shared across notes | Per-note `Map<noteId, EditorState>` in `Editor.tsx` — history, cursor, and scroll scoped per note |
 | 12 | Shared save timer dropped pending saves when switching notes within 300 ms | One debounce timer per note in `scheduleSave` (`notes.ts`) |
 | 13 | Folder rename left `notePaths` stale, so deleted notes reappeared on next load | `rebaseNotePaths()` updates the index paths inside a renamed folder (`storage-tauri.ts`) |
+| 14 | Note titles inserted unescaped into preview HTML | `processWikilinks` escapes the title (`wikilinks.ts`) |
 
 ## Open
 

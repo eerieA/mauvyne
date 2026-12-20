@@ -2,12 +2,17 @@ import type { Note } from './storage'
 
 const WIKILINK_RE = /\[\[([^\]]+)\]\]/g
 
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
 export function processWikilinks(html: string, notes: Note[]): string {
   const idIndex = new Map(notes.map((n) => [n.id, n]))
   return html.replace(WIKILINK_RE, (_, id: string) => {
     const note = idIndex.get(id.trim())
     if (!note) return `<a class="wikilink wikilink--missing" data-note="${id.trim()}">${id.trim()}</a>`
-    return `<a class="wikilink" data-note="${note.id}">${note.title}</a>`
+    // The title comes from the store, not from markdown-it output, so it isn't escaped yet
+    return `<a class="wikilink" data-note="${note.id}">${escapeHtml(note.title)}</a>`
   })
 }
 
