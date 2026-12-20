@@ -13,6 +13,7 @@ import {
   folderPath,
   resolveFolderIdByPath,
   rebaseNotePaths,
+  extraFrontmatterLines,
 } from '../storage-tauri'
 import type { Folder } from '../storage'
 
@@ -188,5 +189,53 @@ describe('rebaseNotePaths', () => {
     const paths = { a: 'Old/A.md', b: 'Old/Sub/B.md', c: 'Other/C.md', d: 'Older/D.md', e: 'E.md' }
     rebaseNotePaths(paths, 'Old', 'New')
     expect(paths).toEqual({ a: 'New/A.md', b: 'New/Sub/B.md', c: 'Other/C.md', d: 'Older/D.md', e: 'E.md' })
+  })
+})
+
+// ── extraFrontmatterLines ──────────────────────────────────────────────────
+
+describe('extraFrontmatterLines', () => {
+  const OWN = ['id', 'title', 'updatedAt']
+  const raw = [
+    '---',
+    'id: abc',
+    'title: Hello',
+    'tags:',
+    '  - idea',
+    '  - draft',
+    'aliases: ["Hi: there"]',
+    '# a comment',
+    'updatedAt: 123',
+    '---',
+    'body text',
+  ].join('\n')
+
+  it('keeps other fields verbatim, including multi-line lists, quotes and comments', () => {
+    expect(extraFrontmatterLines(raw, OWN)).toEqual([
+      'tags:',
+      '  - idea',
+      '  - draft',
+      'aliases: ["Hi: there"]',
+      '# a comment',
+    ])
+  })
+
+  it('returns nothing when there is no frontmatter', () => {
+    expect(extraFrontmatterLines('just plain content', OWN)).toEqual([])
+  })
+
+  it('handles Windows CRLF line endings', () => {
+    expect(extraFrontmatterLines('---\r\nid: x\r\ntags: [a]\r\n---\r\nbody', OWN)).toEqual(['tags: [a]'])
+  })
+
+  it('survives a Lichra save unchanged (round-trip through serializeFrontmatter)', () => {
+    const meta = { id: 'abc', title: 'Renamed', updatedAt: '456' }
+    const saved = serializeFrontmatter(meta, 'new body', extraFrontmatterLines(raw, OWN))
+    expect(extraFrontmatterLines(saved, OWN)).toEqual(extraFrontmatterLines(raw, OWN))
+    const { meta: parsed, body } = parseFrontmatter(saved)
+    expect(parsed.id).toBe('abc')
+    expect(parsed.title).toBe('Renamed')
+    expect(parsed.updatedAt).toBe('456')
+    expect(body).toBe('new body')
   })
 })

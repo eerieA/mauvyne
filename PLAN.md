@@ -41,7 +41,7 @@ Replace the single shared `EditorView` with a per-note `EditorState` model. This
 - "Open in tab" calls `openTab(id)` — first action; designed to host future actions (rename, delete, move) without restructuring
 - Context menu state is local to `NoteItem` in `src/sidebar/FolderTree.tsx` (no separate file needed)
 
-### Phase 2 — Wikilink polish
+### Phase 2 — Wikilink polish (completed)
 
 - Suppress the `[[` autocomplete picker when the cursor is inside a fenced code block (use `syntaxTree` from `@codemirror/language` to check the cursor's syntax node)
 

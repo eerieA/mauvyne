@@ -22,9 +22,18 @@ export function parseFrontmatter(raw: string): { meta: Record<string, string>; b
   return { meta, body: match[2] }
 }
 
-export function serializeFrontmatter(meta: Record<string, string>, body: string): string {
-  const lines = Object.entries(meta).map(([k, v]) => `${k}: ${v}`)
+// extraLines are written verbatim after meta (see extraFrontmatterLines)
+export function serializeFrontmatter(meta: Record<string, string>, body: string, extraLines: string[] = []): string {
+  const lines = [...Object.entries(meta).map(([k, v]) => `${k}: ${v}`), ...extraLines]
   return `---\n${lines.join('\n')}\n---\n${body}`
+}
+
+// Frontmatter lines written by other tools (tags, aliases, ...), kept verbatim so that
+// multi-line YAML survives a save. Drops only the top-level lines for ownKeys.
+export function extraFrontmatterLines(raw: string, ownKeys: string[]): string[] {
+  const match = raw.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n?/)
+  if (!match) return []
+  return match[1].split('\n').filter((line) => !ownKeys.some((k) => line.startsWith(`${k}:`)))
 }
 
 // ── Vault path ─────────────────────────────────────────────────────────────
@@ -222,6 +231,11 @@ export async function createTauriAdapter(): Promise<StorageAdapter & { vaultPath
       // If the note was previously saved at a different path (rename), remove old file
       const oldRelPath = index.notePaths[note.id]
       const newRelPath = path.slice(vault.length + 1)
+
+      // Read the existing file (before a rename removes it) to keep other tools' frontmatter
+      const existingPath = `${vault}/${oldRelPath ?? newRelPath}`
+      const existingRaw = (await exists(existingPath)) ? await readTextFile(existingPath) : ''
+
       if (oldRelPath && oldRelPath !== newRelPath) {
         const oldFull = `${vault}/${oldRelPath}`
         if (await exists(oldFull)) await remove(oldFull)
@@ -229,9 +243,11 @@ export async function createTauriAdapter(): Promise<StorageAdapter & { vaultPath
       index.notePaths[note.id] = newRelPath
       await writeIndex(vault, index)
 
+      const meta = { id: note.id, title: note.title, updatedAt: String(note.updatedAt) }
       const content = serializeFrontmatter(
-        { id: note.id, title: note.title, updatedAt: String(note.updatedAt) },
+        meta,
         note.content,
+        extraFrontmatterLines(existingRaw, Object.keys(meta)),
       )
       await writeTextFile(path, content)
     },

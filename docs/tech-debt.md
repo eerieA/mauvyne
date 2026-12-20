@@ -18,6 +18,7 @@
 | 12 | Shared save timer dropped pending saves when switching notes within 300 ms | One debounce timer per note in `scheduleSave` (`notes.ts`) |
 | 13 | Folder rename left `notePaths` stale, so deleted notes reappeared on next load | `rebaseNotePaths()` updates the index paths inside a renamed folder (`storage-tauri.ts`) |
 | 14 | Note titles inserted unescaped into preview HTML | `processWikilinks` escapes the title (`wikilinks.ts`) |
+| 15 | Saving a note discarded frontmatter written by other tools (e.g. Obsidian `tags`) | `saveNote` keeps non-Lichra frontmatter lines verbatim via `extraFrontmatterLines()` (`storage-tauri.ts`) |
 
 ## Open
 
