@@ -4,7 +4,7 @@ Worklist from a code review of storage, saves and the Tauri adapter. When an ite
 
 ## Fix now
 
-These do not depend on `PLAN.md` Phase 4 and stay relevant after it. Finish them before starting Phase 3: its link-rewriting renames and `[[uuid]]` migration save many notes at once and need the write queue and error surfacing, its path-qualified link resolution needs the shared parent-folder helper, and its new rename flow should build on a rename that already refuses same-folder title collisions. Do the write queue before error surfacing.
+These do not depend on `PLAN.md` Phase 4 and stay relevant after it. Finish them before starting Phase 3: its link-rewriting renames and `[[uuid]]` migration save many notes at once and need the write queue and error surfacing, and its new rename flow should build on a rename that already refuses same-folder title collisions. Do the write queue before error surfacing.
 
 ### Pending save survives `deleteNote`
 **File:** `src/lib/notes.ts`
@@ -55,13 +55,6 @@ Phase 4 deletes `_lichra.json` and removes this code path. Until then:
 `fs:read-all` and `fs:write-all` with an `fs:scope` of `**` let the webview read and write any file the user can. No script path from note content is open today (markdown-it's `html` option is off, Mermaid runs at its default `strict` security level, and the CSP sets `script-src 'self'`), so this is defence in depth: any future XSS would get full disk access.
 
 **Fix:** drop the static `**` scope and allow the vault path at runtime once it is picked, since it is not known at build time.
-
-### Parent-folder walk written four times
-**Files:** `src/App.tsx` (`breadcrumb`), `src/sidebar/Sidebar.tsx` (`folderBadge`, `getAncestorIds`), `src/lib/storage-tauri.ts` (`folderPath`)
-
-The copies differ slightly: `getAncestorIds` returns ids and keeps a missing folder's id where the others stop, and `folderPath` walks the adapter's `index.folders` instead of the store. None guards against a `parentId` cycle, so a hand-edited or corrupt index hangs the UI.
-
-**Fix:** one pure helper that takes a folder lookup function and stops on a missing folder or a repeated id. The four sites call it.
 
 ## Absorbed by Phase 4
 

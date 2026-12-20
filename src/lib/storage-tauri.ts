@@ -2,6 +2,7 @@ import { readTextFile, writeTextFile, remove, mkdir, readDir, exists } from '@ta
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { load as loadStore } from '@tauri-apps/plugin-store'
 import type { StorageAdapter, Note, Folder } from './storage'
+import { folderChain } from './folderPaths'
 
 const STORE_FILE = 'lichra-prefs.json'
 const VAULT_KEY = 'vaultPath'
@@ -72,14 +73,7 @@ export function buildFolderChildMap(folders: Folder[]): Map<string, Map<string, 
 }
 
 export function folderPath(vault: string, folder: Folder, folderMap: Map<string, Folder>): string {
-  const parts: string[] = []
-  let id: string | null = folder.id
-  while (id !== null) {
-    const f = folderMap.get(id)
-    if (!f) break
-    parts.unshift(f.name)
-    id = f.parentId
-  }
+  const parts = folderChain(folder.id, (id) => folderMap.get(id)).map((f) => f.name)
   return [vault, ...parts].join('/')
 }
 

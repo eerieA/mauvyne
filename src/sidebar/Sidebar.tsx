@@ -1,5 +1,6 @@
 import { Component, createEffect, createMemo, createSignal, For, onMount, Show } from 'solid-js'
 import type { NotesStore } from '../lib/notes'
+import { folderChain } from '../lib/folderPaths'
 import FolderTree from './FolderTree'
 
 interface Props {
@@ -8,14 +9,7 @@ interface Props {
 }
 
 function getAncestorIds(folderId: string | null, store: NotesStore): string[] {
-  const ids: string[] = []
-  let id = folderId
-  while (id !== null) {
-    ids.push(id)
-    const f = store.getFolderById(id)
-    id = f?.parentId ?? null
-  }
-  return ids
+  return folderChain(folderId, store.getFolderById).map((f) => f.id)
 }
 
 const Sidebar: Component<Props> = (props) => {
@@ -46,15 +40,7 @@ const Sidebar: Component<Props> = (props) => {
   }
 
   function folderBadge(folderId: string | null): string {
-    if (folderId === null) return '/'
-    const parts: string[] = []
-    let id: string | null = folderId
-    while (id !== null) {
-      const f = props.store.getFolderById(id)
-      if (!f) break
-      parts.unshift(f.name)
-      id = f.parentId
-    }
+    const parts = folderChain(folderId, props.store.getFolderById).map((f) => f.name)
     return '/' + parts.join('/')
   }
 

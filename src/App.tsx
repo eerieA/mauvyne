@@ -6,6 +6,7 @@ import Preview from './preview/Preview'
 import Sidebar from './sidebar/Sidebar'
 import { renderer } from './lib/markdown'
 import { createNotesStore } from './lib/notes'
+import { folderChain } from './lib/folderPaths'
 import { createIndexedDBAdapter } from './lib/storage'
 import type { Note } from './lib/storage'
 
@@ -92,14 +93,7 @@ function Workspace(props: { store: ReturnType<typeof createNotesStore> }) {
   function breadcrumb(): string {
     const note = store.currentNote()
     if (!note) return ''
-    const parts: string[] = []
-    let id = note.folderId
-    while (id !== null) {
-      const f = store.getFolderById(id)
-      if (!f) break
-      parts.unshift(f.name)
-      id = f.parentId
-    }
+    const parts = folderChain(note.folderId, store.getFolderById).map((f) => f.name)
     const path = parts.length > 0 ? '/' + parts.join('/') + '/' : '/'
     return path
   }

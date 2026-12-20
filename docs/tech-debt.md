@@ -19,6 +19,7 @@
 | 13 | Folder rename left `notePaths` stale, so deleted notes reappeared on next load | `rebaseNotePaths()` updates the index paths inside a renamed folder (`storage-tauri.ts`) |
 | 14 | Note titles inserted unescaped into preview HTML | `processWikilinks` escapes the title (`wikilinks.ts`) |
 | 15 | Saving a note discarded frontmatter written by other tools (e.g. Obsidian `tags`) | `saveNote` keeps non-Lichra frontmatter lines verbatim via `extraFrontmatterLines()` (`storage-tauri.ts`) |
+| 16 | Parent-folder walk copied in four places, none guarding a `parentId` cycle, so a corrupt index hung the UI | One `folderChain()` that stops on a missing folder or a repeated id (`folderPaths.ts`) |
 
 ## Open
 
