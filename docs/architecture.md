@@ -113,25 +113,29 @@ See [tech-debt.md](tech-debt.md) for a prioritised list of issues to address bef
 
 **WYSIWYG toggle (v2, future)** — add explicit trigger strings for the remaining constructs. For example, typing `---` at the end of a table row and pressing Enter triggers an inline table render for the current session; on next file open the table renders automatically. Consistent with the `[[` wikilink pattern.
 
-## v6 — Dual-pane Split
+## v6 — Multi-pane Layout
 
-**Fixed 2-pane layout** — the workspace has two independent panes side by side (center and right columns), each with its own tab strip, breadcrumb, and editor area. The sidebar occupies the left column and is shared. The layout is fixed (CSS grid, no resize handles, no dynamic pane count), which eliminates layout-management overhead for the writer.
+A Blender-style free-form layout: the workspace is divided into *areas* that can be split, joined, and resized. The whole layout lives inside one window and is plain HTML/CSS/SolidJS in the webview; Tauri has no involvement.
 
-**Per-pane tab strips** — each pane has its own tab strip. The same note can be open in both panes simultaneously with independent cursor, scroll, and editor state. Per-pane tabs are preferred over a global strip because a note can only appear once in a global strip, which prevents the same note from being open in two panes at the same time.
+**Layout as a split tree** — each inner node is a split (`horizontal | vertical`, ratio), each leaf is an area. Splitting an area replaces its leaf with a split node holding two areas; joining two neighbouring areas does the reverse. Dragging a border updates that split's ratio via a SolidJS signal; the tree is persisted to `lichra-prefs.json` on drag end and on every split/join.
 
-**Intra-pane split view** — within each pane the editor area can be split into two scroll viewports of the active note. This is implemented as two `EditorView` instances sharing one `EditorState` (CodeMirror natively supports this). The split state is per-pane and independent: both panes can be split simultaneously, giving an effective 4-viewport workspace without a 4-pane layout engine.
+**Typed areas** — like Blender's editor-type dropdown, each area has a type, switchable from its header: editor, preview, file tree, document stack, backlinks. The v7 floating reference panel could later become an area type too.
 
-**Document stack panel** — a panel in the bottom-left (below the sidebar folder tree) that surfaces frequently visited files for the current working period. Files can be manually pinned; the panel also auto-populates from recent visit history. Each entry shows which panes the file is currently open in. This is a new data structure: a persisted ordered list of note references with pane-membership metadata, stored alongside the existing prefs.
+**Good default tree** — Lichra ships with a default layout (file tree | editor | preview), so writers who never touch the layout get a simple, fixed-feeling workspace.
 
-**Adjustable pane width** — a draggable divider between the two panes lets the user resize them freely. The split ratio is stored as a single CSS grid column fraction, updated via a SolidJS signal on drag and persisted to `lichra-prefs.json` on drag end. Dragging the divider past a minimum width threshold collapses or expands pane 2, unifying the resize and collapse gestures into one affordance.
+**Per-area tab strips** — each editor area has its own tab strip (the v2 `TabStrip`, rendered once per editor area). Per-area tabs are preferred over a global strip because a note can only appear once in a global strip, which would prevent the same note from being open in two areas.
 
-**Collapse pane 2** — pane 2 can be collapsed to a narrow icon strip (showing the first-letter abbreviation of each open tab). One click expands it back. The layout stays structurally stable (no DOM removal), so open tabs and editor state are preserved while collapsed.
+**Same note in two areas** — both areas edit one document: each `EditorView` has its own `EditorState` (own cursor, selection, and scroll), and document changes are mirrored between them via transactions tagged with a sync annotation (CodeMirror's split-view pattern). Undo history lives in one of them. This replaces the earlier "intra-pane split view": splitting an editor area and showing the same note in both halves gives the same result.
 
-**Focus mode** — a keyboard shortcut hides the sidebar and document stack and expands the pane(s) to full width. A second press restores the layout. Implemented as a CSS class toggle on the root layout element; no state model changes required.
+**Document stack** — an area type that surfaces frequently visited notes for the current working period. Notes can be manually pinned; the list also auto-populates from recent visit history. Each entry shows which areas the note is currently open in. New data structure: a persisted ordered list of note references, stored alongside the existing prefs.
 
-**State model changes from v2:** `openTabIds: string[]` and `currentId: string` in `App.tsx` become `panes: { tabIds: string[], currentId: string, isSplit: boolean, isCollapsed: boolean }[]` (always length 2). The `EditorState` cache key in `Editor.tsx` changes from `noteId` to `(paneId, noteId)` — this enables the same note open in two panes with independent cursor and scroll positions. The v2 `TabStrip` component is reused, rendered once per pane.
+**Focus mode** — a keyboard shortcut temporarily maximizes the active area to fill the window (like Blender's Ctrl+Space); a second press restores the tree. Implemented as a flag on the layout root; the tree itself is unchanged, so open tabs and editor state are preserved.
 
-**Tech stack note:** dual-pane is pure frontend — SolidJS layout and signals. Tauri has no involvement. Multiple simultaneous `EditorView` instances are lightweight enough for prose-sized notes; the existing debounce and large-note threshold already handle multiple concurrent renders. Performance is not a concern with the current stack.
+**State model changes from v2:** `openTabIds: string[]` and `currentId: string` in `App.tsx` become a persisted layout tree whose editor leaves hold `{ tabIds: string[], currentId: string }`, plus the id of the active area. The `EditorState` cache key in `Editor.tsx` changes from `noteId` to `(areaId, noteId)`.
+
+**Out of scope:** tearing areas off into separate OS windows. Each Tauri window is a separate webview, so open notes and unsaved edits would have to be synced between them.
+
+**Tech stack note:** a split tree in SolidJS is modest in size; no layout library is needed (docking libraries target IDE-style tab docking rather than Blender-style split/join). Multiple simultaneous `EditorView` instances are lightweight enough for prose-sized notes; the existing debounce and large-note threshold already handle multiple concurrent renders.
 
 ## v7 — Floating Reference Panel
 
