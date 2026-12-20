@@ -11,7 +11,7 @@
 
 ## v2 — Editor Experience
 
-All changes are frontend-only. No storage, backend, or data model changes required.
+Phases 1–2 are frontend-only. Phases 3–5 change how notes and links are stored on disk, so that the vault is plain Markdown that other tools (Obsidian, VS Code, GitHub) can read and follow.
 
 ### Phase 1 — Multi-file tabs (completed)
 
@@ -49,13 +49,55 @@ Replace the single shared `EditorView` with a per-note `EditorState` model. This
 
 **Verify:** typing `[[` inside a code block does not open the picker; typing `[[` outside a code block still does.
 
-### Phase 3 — Tauri desktop improvements
+### Phase 3 — Title-based wikilinks
 
-**Config to change vault** — add a settings screen (or menu item) that calls the Tauri folder picker and updates `vaultPath` in `lichra-prefs.json`. On confirmation, reload the store from the new vault.
+Links are stored on disk by title instead of by UUID, in the syntax Obsidian uses. Both storage modes (IndexedDB and Tauri) follow the same rules.
 
-**File watcher** — use Tauri's `@tauri-apps/plugin-fs` watch API to listen for changes to `.md` files in the vault. On change, call the already-exported `mergeVaultFromDisk(vault, index)` in `src/lib/storage-tauri.ts` to reconcile the updated file into the index.
+- **Syntax:** `[[Title]]`; `[[folder/Title]]` when a title is not unique; `[[Title|shown text]]` for display text; `[[Title#Heading]]` links to the note (the heading is ignored for now)
+- **Resolution:** case-insensitive title match. A path-qualified link matches on the note's folder path. One match → link; no match → `wikilink--missing`; several matches for a bare title → new `wikilink--ambiguous` style (never pick one silently)
+- **Rendering:** replace the regex over rendered HTML (`processWikilinks`) with a markdown-it inline rule. This stops `[[...]]` inside code blocks and inline code from becoming links, and escapes titles by construction
+- **Picker:** inserts `[[Title]]`, or the path-qualified form only when the title is not unique
+- **Rename inside Lichra (ask first):** renaming a note counts the links pointing to it and asks "Update N links?". On yes, rewrite those links and save the affected notes. Renaming a folder does the same for path-qualified links through that folder
+- **Migration:** on load, rewrite `[[uuid]]` → `[[Title]]` (path-qualified if the title is not unique) and save. Replaces `normaliseWikilinks`, which did the opposite
 
-**Files changed:** `src/lib/storage-tauri.ts`, `src-tauri/tauri.conf.json` (plugin permissions), new settings UI component.
+**Files changed:** `src/lib/wikilinks.ts`, `src/lib/markdown.ts`, `src/editor/wikilinkCompletion.ts`, `src/lib/notes.ts`, rename confirmation UI.
 
-**Verify:** editing a note in VS Code while Lichra is open reloads it; switching vault reloads all notes from the new path.
+**Verify:** unit tests for resolution (unique, case, path-qualified, ambiguous, missing, alias), migration, and rename rewrite; existing `[[uuid]]` vault opens with readable `[[Title]]` links; the vault's links work when opened in Obsidian; renaming a linked note asks first and updates links only on yes.
 
+### Phase 4 — Filesystem as source of truth (Tauri)
+
+The vault folder is the database: no index file, no Lichra-specific frontmatter.
+
+- **Title = file name** (without `.md`). Drop `title` from frontmatter
+- **Ids in memory only:** note and folder ids are assigned at load for tabs and editor state, and never written to disk. Drop `id` from frontmatter
+- **`updatedAt` from file modified time,** not frontmatter. Drop `updatedAt` from frontmatter
+- **Preserve user frontmatter:** keep any other frontmatter (e.g. `tags` written by another tool) verbatim. Today `serializeFrontmatter` writes only `id`/`title`/`updatedAt`, so other keys are lost on save
+- **Remove `_lichra.json`:** folders are directories; the note → file map is built by scanning at load and kept in memory
+- **Skip dot-folders** (`.lichra/`, `.obsidian/`, `.git/`) when scanning
+- **Title validation in the GUI:** warn when a title can't be a file name (`< > : " / \ | ? *`, control characters, trailing dot or space, reserved names like `CON`/`NUL`) or when another note in the same folder already has it. Replaces the silent `_` substitution in `sanitizeFilename`. Same rules in browser mode, so a vault can move between modes
+- **Migration:** on first load, strip `id`/`title`/`updatedAt` from frontmatter and delete `_lichra.json`. A title that was sanitized for its file name takes the file name
+
+**Files changed:** `src/lib/storage-tauri.ts`, `src/lib/notes.ts`, title input UI in `src/sidebar/FolderTree.tsx` / `src/sidebar/Sidebar.tsx`.
+
+**Verify:** a vault with only plain `.md` files and folders loads correctly; renaming or moving a note in Finder/VS Code shows up under its new name on next load; frontmatter written by another tool survives a Lichra save; invalid and duplicate titles are warned about.
+
+### Phase 5 — Tauri desktop improvements
+
+**Config to change vault** — add a settings screen (or menu item) that calls the Tauri folder picker and updates `vaultPath` in `lichra-prefs.json`. On confirmation, recreate the adapter and store from the new vault and clear open tabs and the `EditorState` cache.
+
+**File watcher** — use the `@tauri-apps/plugin-fs` watch API on the vault.
+- Requires `tauri-plugin-fs = { version = "2", features = ["watch"] }` in `src-tauri/Cargo.toml` and the watch permission in `src-tauri/capabilities/default.json`
+- On change: re-read the file and update the note in the store. If it is open in a tab with no unsaved edits, replace its `EditorState`; if it has unsaved edits, ask which version to keep
+- On create / delete: add / remove the note
+- Ignore events caused by Lichra's own writes (track recently written paths and content)
+
+**Outside-rename detection** — repair links when a note is renamed or moved outside Lichra.
+- Cache file `.lichra/renames.json` inside the vault (keeps Lichra portable: nothing on the system drive), mapping each note's relative path → SHA-256 of its content. Updated on load and on every save
+- It is a cache, not the source of truth: deleting it only loses rename detection since Lichra last ran
+- **At startup:** paths in the cache that no longer exist are compared with files not in the cache. A unique hash match means a rename; Lichra asks "`Old` was renamed to `New` outside Lichra. Update N links?" (same prompt as Phase 3)
+- **While running:** watcher rename events trigger the same prompt directly
+- Never guess: no match (renamed *and* edited while Lichra was closed) or several matches (e.g. empty notes) leave links as missing
+
+**Files changed:** `src/lib/storage-tauri.ts`, `src-tauri/Cargo.toml`, `src-tauri/capabilities/default.json`, new settings UI component.
+
+**Verify:** editing a note in VS Code while Lichra is open reloads it; Lichra's own saves don't trigger reloads; switching vault reloads all notes from the new path; renaming a linked note in Finder while Lichra is closed prompts to update links on next launch; deleting `.lichra/` loses nothing but rename detection.

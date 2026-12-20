@@ -28,7 +28,7 @@ Folder { id, name, parentId }   // adjacency list, rename is O(1)
 Note   { id, title, content, folderId, updatedAt }
 ```
 
-Wikilinks resolve case-insensitively via an in-memory title index (`Map<lowerTitle, Note>`). If two notes share the same title, a warning is shown during rename to prevent ambiguity.
+Wikilinks are currently stored as `[[uuid]]` and resolved via an in-memory id index (`Map<id, Note>`); legacy `[[Title]]` links are rewritten to `[[uuid]]` on load. This changes in v2 (see *Title-based wikilinks* below): links will be stored as `[[Title]]` so other tools can read the vault.
 
 ## Storage
 
@@ -50,6 +50,8 @@ Note content here...
 ```
 
 Folder structure is mirrored as real subdirectories. A `_lichra.json` file at the vault root stores folder UUIDs and tracks note paths across renames — this is the only non-Markdown file in the vault.
+
+Both the frontmatter block and `_lichra.json` go away in v2 (see *Filesystem as source of truth* below). The only Lichra file left in the vault will be the `.lichra/` cache folder.
 
 ### Vault path persistence (desktop)
 
@@ -81,9 +83,15 @@ See [tech-debt.md](tech-debt.md) for a prioritised list of issues to address bef
 
 **Wikilink polish** — suppress the `[[` autocomplete picker when the cursor is inside a fenced code block, using `syntaxTree` from `@codemirror/language`.
 
-**Config to change vault (Tauri)** — provide UI to change the previously selected vault folder. On confirmation, reload the store from the new vault path.
+**Title-based wikilinks** — links are stored as `[[Title]]` (Obsidian syntax: `[[folder/Title]]` for non-unique titles, `[[Title|shown text]]`, `[[Title#Heading]]`) instead of `[[uuid]]`, so the vault's links work in other tools. Links are parsed by a markdown-it inline rule rather than a regex over rendered HTML. A bare title matching several notes renders as ambiguous instead of picking one. Renaming a note inside Lichra asks before rewriting the links that point to it. Existing `[[uuid]]` links are migrated on load.
 
-**File watcher (Tauri)** — detect external edits to `.md` files and reload the affected note. `mergeVaultFromDisk(vault, index)` in `src/lib/storage-tauri.ts` is already exported for this purpose; a file watcher calls it on change events.
+**Filesystem as source of truth (Tauri)** — the vault is plain Markdown plus folders. Title = file name; ids exist only in memory; `updatedAt` comes from the file's modified time; `_lichra.json` is removed and the note → file map is built by scanning. Lichra writes no frontmatter of its own and preserves frontmatter written by other tools. The GUI warns about titles that can't be file names or that collide within a folder. Dot-folders are skipped when scanning.
+
+**Config to change vault (Tauri)** — provide UI to change the previously selected vault folder. On confirmation, recreate the adapter and store from the new vault path and clear open tabs and cached editor states.
+
+**File watcher (Tauri)** — detect external edits, creates, and deletes of `.md` files and update the store. Needs the `watch` feature on `tauri-plugin-fs` and the watch permission in `src-tauri/capabilities/default.json`. Events caused by Lichra's own writes are ignored; an external edit to a note with unsaved changes asks which version to keep.
+
+**Outside-rename detection (Tauri)** — `.lichra/renames.json` in the vault caches each note's relative path and content hash (kept in the vault rather than app data so Lichra stays portable). At startup, a vanished path whose hash uniquely matches a new file is treated as a rename, and Lichra asks whether to update the links pointing to it; while running, watcher rename events trigger the same prompt. No match or several matches → no guess, links stay missing. The cache is disposable: deleting it only loses detection of renames made since Lichra last ran.
 
 ## v3 — Search & Discovery
 
