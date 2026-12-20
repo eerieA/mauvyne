@@ -46,7 +46,8 @@ export function createNotesStore(adapter: StorageAdapter) {
   // id → note map for wikilink resolution — O(1) lookup, unambiguous across duplicate titles
   const [idIndex, setIdIndex] = createSignal<Map<string, Note>>(new Map())
 
-  let saveTimer: ReturnType<typeof setTimeout> | undefined
+  // One pending save per note, so editing note B doesn't cancel note A's save
+  const saveTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
   // ── Index maintenance ────────────────────────────────────────────────────
 
@@ -147,8 +148,11 @@ export function createNotesStore(adapter: StorageAdapter) {
   }
 
   function scheduleSave(note: Note) {
-    clearTimeout(saveTimer)
-    saveTimer = setTimeout(() => adapter.saveNote(note), 300)
+    clearTimeout(saveTimers.get(note.id))
+    saveTimers.set(note.id, setTimeout(() => {
+      saveTimers.delete(note.id)
+      adapter.saveNote(note)
+    }, 300))
   }
 
   function createNote(folderId: string | null): Note {

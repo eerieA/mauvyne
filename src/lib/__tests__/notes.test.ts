@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest'
-import { buildIndex } from '../notes'
-import type { Note, Folder } from '../storage'
+import { describe, it, expect, vi } from 'vitest'
+import { buildIndex, createNotesStore } from '../notes'
+import type { Note, Folder, StorageAdapter } from '../storage'
 
 function folder(id: string, name: string, parentId: string | null = null): Folder {
   return { id, name, parentId }
@@ -82,5 +82,31 @@ describe('buildIndex', () => {
     const { childFolders, folderNotes } = buildIndex([], [])
     expect(childFolders.size).toBe(0)
     expect(folderNotes.size).toBe(0)
+  })
+})
+
+// ── save scheduling ────────────────────────────────────────────────────────
+
+describe('createNotesStore save scheduling', () => {
+  it('saves every edited note, not just the last one edited', async () => {
+    vi.useFakeTimers()
+    const saved: string[] = []
+    const adapter: StorageAdapter = {
+      loadAll: async () => ({ notes: [note('a', 'A'), note('b', 'B')], folders: [] }),
+      saveNote: async (n) => { saved.push(`${n.id}:${n.content}`) },
+      deleteNote: async () => {},
+      saveFolder: async () => {},
+      deleteFolder: async () => {},
+    }
+    const store = createNotesStore(adapter)
+    await store.load()
+
+    store.updateContent('a', 'edit A')
+    store.updateContent('b', 'edit B')
+    vi.advanceTimersByTime(300)
+    vi.useRealTimers()
+
+    expect(saved).toContain('a:edit A')
+    expect(saved).toContain('b:edit B')
   })
 })
