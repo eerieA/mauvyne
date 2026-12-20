@@ -94,6 +94,13 @@ interface VaultIndex {
   notePaths: Record<string, string>
 }
 
+// After a folder moves from oldRel to newRel, point its notes (including nested) at the new location
+export function rebaseNotePaths(notePaths: Record<string, string>, oldRel: string, newRel: string): void {
+  for (const [noteId, relPath] of Object.entries(notePaths)) {
+    if (relPath.startsWith(oldRel + '/')) notePaths[noteId] = newRel + relPath.slice(oldRel.length)
+  }
+}
+
 async function readIndex(vault: string): Promise<VaultIndex> {
   const path = `${vault}/${INDEX_FILE}`
   if (!(await exists(path))) return { folders: [], notePaths: {} }
@@ -252,6 +259,9 @@ export async function createTauriAdapter(): Promise<StorageAdapter & { vaultPath
           // tauri-plugin-fs rename
           const { rename } = await import('@tauri-apps/plugin-fs')
           await rename(oldPath, newPath)
+        }
+        if (oldPath !== newPath) {
+          rebaseNotePaths(index.notePaths, oldPath.slice(vault.length + 1), newPath.slice(vault.length + 1))
         }
       } else {
         index.folders.push(folder)

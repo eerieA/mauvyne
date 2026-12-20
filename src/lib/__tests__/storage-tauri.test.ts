@@ -12,6 +12,7 @@ import {
   buildFolderChildMap,
   folderPath,
   resolveFolderIdByPath,
+  rebaseNotePaths,
 } from '../storage-tauri'
 import type { Folder } from '../storage'
 
@@ -177,5 +178,15 @@ describe('resolveFolderIdByPath', () => {
   it('returns null for empty folder list', () => {
     const map = buildFolderChildMap([])
     expect(resolveFolderIdByPath('folder1', map)).toBeNull()
+  })
+})
+
+// ── rebaseNotePaths ────────────────────────────────────────────────────────
+
+describe('rebaseNotePaths', () => {
+  it('moves note paths inside a renamed folder, including nested ones', () => {
+    const paths = { a: 'Old/A.md', b: 'Old/Sub/B.md', c: 'Other/C.md', d: 'Older/D.md', e: 'E.md' }
+    rebaseNotePaths(paths, 'Old', 'New')
+    expect(paths).toEqual({ a: 'New/A.md', b: 'New/Sub/B.md', c: 'Other/C.md', d: 'Older/D.md', e: 'E.md' })
   })
 })
