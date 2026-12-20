@@ -109,4 +109,44 @@ describe('createNotesStore save scheduling', () => {
     expect(saved).toContain('a:edit A')
     expect(saved).toContain('b:edit B')
   })
+
+  function recordingAdapter(notes: Note[], folders: Folder[]) {
+    const saved: string[] = []
+    const adapter: StorageAdapter = {
+      loadAll: async () => ({ notes, folders }),
+      saveNote: async (n) => { saved.push(n.id) },
+      deleteNote: async () => {},
+      saveFolder: async () => {},
+      deleteFolder: async () => {},
+    }
+    return { adapter, saved }
+  }
+
+  it('drops the pending save of a deleted note', async () => {
+    vi.useFakeTimers()
+    const { adapter, saved } = recordingAdapter([note('a', 'A')], [])
+    const store = createNotesStore(adapter)
+    await store.load()
+
+    store.updateContent('a', 'edit A')
+    await store.deleteNote('a')
+    vi.advanceTimersByTime(300)
+    vi.useRealTimers()
+
+    expect(saved).not.toContain('a')
+  })
+
+  it('drops the pending save of a note deleted with its folder', async () => {
+    vi.useFakeTimers()
+    const { adapter, saved } = recordingAdapter([note('a', 'A', 'f')], [folder('f', 'F')])
+    const store = createNotesStore(adapter)
+    await store.load()
+
+    store.updateContent('a', 'edit A')
+    await store.deleteFolder('f')
+    vi.advanceTimersByTime(300)
+    vi.useRealTimers()
+
+    expect(saved).not.toContain('a')
+  })
 })

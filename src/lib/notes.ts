@@ -223,6 +223,9 @@ export function createNotesStore(adapter: StorageAdapter) {
   }
 
   async function deleteNote(id: string) {
+    // A save still pending would write the deleted note back to storage.
+    clearTimeout(saveTimers.get(id))
+    saveTimers.delete(id)
     const note = notes.find((n) => n.id === id)
     if (note) removeNoteFromIndex({ ...note })
     setNotes((ns) => ns.filter((n) => n.id !== id))

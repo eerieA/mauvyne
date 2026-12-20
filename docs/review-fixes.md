@@ -6,13 +6,6 @@ Worklist from a code review of storage, saves and the Tauri adapter. When an ite
 
 These do not depend on `PLAN.md` Phase 4 and stay relevant after it. Finish them before starting Phase 3: its link-rewriting renames and `[[uuid]]` migration save many notes at once and need the write queue and error surfacing, and its new rename flow should build on a rename that already refuses same-folder title collisions. Do the write queue before error surfacing.
 
-### Pending save survives `deleteNote`
-**File:** `src/lib/notes.ts`
-
-`deleteNote` does not clear the note's timer in `saveTimers`. If the timer fires after the delete (within 300 ms of the last keystroke), the Tauri `saveNote` writes the file back and re-adds the `index.notePaths` entry, so the note reappears on next load. `deleteFolder` deletes its notes through `deleteNote`, so the same race also hits folder deletes, and there `saveNote` also runs `mkdir` and recreates the removed folder.
-
-**Fix:** clear and delete the note's timer at the top of `deleteNote`. That covers the `deleteFolder` path too.
-
 ### Notes with the same title in one folder share one file
 **Files:** `src/lib/storage-tauri.ts`, `src/lib/notes.ts`
 
