@@ -4,7 +4,7 @@ Worklist from a code review of storage, saves and the Tauri adapter. When an ite
 
 ## Fix now
 
-These do not depend on `PLAN.md` Phase 4 and stay relevant after it.
+These do not depend on `PLAN.md` Phase 4 and stay relevant after it. Finish them before starting Phase 3: its link-rewriting renames and `[[uuid]]` migration save many notes at once and need the write queue and error surfacing, its path-qualified link resolution needs the shared parent-folder helper, and its new rename flow should build on a rename that already refuses same-folder title collisions. Do the write queue before error surfacing.
 
 ### Pending save survives `deleteNote`
 **File:** `src/lib/notes.ts`
