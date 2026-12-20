@@ -46,6 +46,11 @@ interface NodeProps {
   noteRefs: Map<string, HTMLElement>
 }
 
+interface ContextMenuState {
+  x: number
+  y: number
+}
+
 const FolderNode: Component<NodeProps> = (props) => {
   const isOpen = () =>
     props.folderId === null || props.openFolderIds().has(props.folderId)
@@ -53,6 +58,30 @@ const FolderNode: Component<NodeProps> = (props) => {
   const subfolders = () => props.store.getChildFolders(props.folderId)
   const notes = () => props.store.getNotesInFolder(props.folderId)
   const isSelected = () => props.selectedFolderId() === props.folderId
+
+  const [contextMenu, setContextMenu] = createSignal<ContextMenuState | null>(null)
+  const [deletePending, setDeletePending] = createSignal(false)
+
+  function openContextMenu(e: MouseEvent) {
+    e.preventDefault()
+    e.stopPropagation()
+    setDeletePending(false)
+    setContextMenu({ x: e.clientX, y: e.clientY })
+  }
+
+  function closeContextMenu() {
+    setContextMenu(null)
+    setDeletePending(false)
+  }
+
+  function handleDelete() {
+    if (deletePending()) {
+      props.store.deleteFolder(props.folderId!)
+      closeContextMenu()
+    } else {
+      setDeletePending(true)
+    }
+  }
 
   return (
     <div class="folder-node" style={{ '--depth': props.depth }}>
@@ -62,13 +91,31 @@ const FolderNode: Component<NodeProps> = (props) => {
           props.onSelectFolder(props.folderId)
           props.onToggleFolder(props.folderId)
         }}
+        onContextMenu={props.folderId !== null ? openContextMenu : undefined}
       >
         <span class="folder-caret">{isOpen() ? '▾' : '▸'}</span>
         <span class="folder-name">{props.label}</span>
-        <Show when={props.folderId !== null}>
-          <ConfirmButton class="folder-delete" confirmTitle={`Delete folder "${props.label}"`} onConfirm={() => props.store.deleteFolder(props.folderId!)} />
-        </Show>
       </div>
+
+      <Show when={contextMenu()}>
+        {(menu) => (
+          <>
+            <div class="context-menu-backdrop" onClick={closeContextMenu} />
+            <div
+              class="context-menu"
+              style={{ left: `${menu().x}px`, top: `${menu().y}px` }}
+              onKeyDown={(e) => { if (e.key === 'Escape') closeContextMenu() }}
+            >
+              <button
+                class={`context-menu-item${deletePending() ? ' danger' : ''}`}
+                onClick={handleDelete}
+              >
+                {deletePending() ? 'Confirm delete?' : `Delete "${props.label}"`}
+              </button>
+            </div>
+          </>
+        )}
+      </Show>
 
       <Show when={isOpen()}>
         <For each={notes()}>
@@ -112,15 +159,11 @@ interface NoteItemProps {
   noteRefs: Map<string, HTMLElement>
 }
 
-interface ContextMenuState {
-  x: number
-  y: number
-}
-
 const NoteItem: Component<NoteItemProps> = (props) => {
   const [editing, setEditing] = createSignal(false)
   const [draft, setDraft] = createSignal('')
   const [contextMenu, setContextMenu] = createSignal<ContextMenuState | null>(null)
+  const [deletePending, setDeletePending] = createSignal(false)
 
   const isActive = () => props.store.currentId() === props.note.id
 
@@ -146,11 +189,22 @@ const NoteItem: Component<NoteItemProps> = (props) => {
   function openContextMenu(e: MouseEvent) {
     e.preventDefault()
     e.stopPropagation()
+    setDeletePending(false)
     setContextMenu({ x: e.clientX, y: e.clientY })
   }
 
   function closeContextMenu() {
     setContextMenu(null)
+    setDeletePending(false)
+  }
+
+  function handleDelete() {
+    if (deletePending()) {
+      props.store.deleteNote(props.note.id)
+      closeContextMenu()
+    } else {
+      setDeletePending(true)
+    }
   }
 
   return (
@@ -163,12 +217,7 @@ const NoteItem: Component<NoteItemProps> = (props) => {
     >
       <Show
         when={editing()}
-        fallback={
-          <>
-            <span class="note-title">{props.note.title}</span>
-            <ConfirmButton class="note-delete" confirmTitle={`Delete "${props.note.title}"`} onConfirm={() => props.store.deleteNote(props.note.id)} />
-          </>
-        }
+        fallback={<span class="note-title">{props.note.title}</span>}
       >
         <div style={{ display: 'flex', 'flex-direction': 'column', flex: '1', 'min-width': '0' }}>
           <input
@@ -190,71 +239,27 @@ const NoteItem: Component<NoteItemProps> = (props) => {
 
       <Show when={contextMenu()}>
         {(menu) => (
-          <NoteContextMenu
-            x={menu().x}
-            y={menu().y}
-            onOpenTab={() => { props.onOpenTab(props.note.id); closeContextMenu() }}
-            onClose={closeContextMenu}
-          />
+          <>
+            <div class="context-menu-backdrop" onClick={closeContextMenu} />
+            <div
+              class="context-menu"
+              style={{ left: `${menu().x}px`, top: `${menu().y}px` }}
+              onKeyDown={(e) => { if (e.key === 'Escape') closeContextMenu() }}
+            >
+              <button class="context-menu-item" onClick={() => { props.onOpenTab(props.note.id); closeContextMenu() }}>Open in tab</button>
+              <button class="context-menu-item" onClick={() => { closeContextMenu(); startRename() }}>Rename</button>
+              <div class="context-menu-separator" />
+              <button
+                class={`context-menu-item${deletePending() ? ' danger' : ''}`}
+                onClick={handleDelete}
+              >
+                {deletePending() ? 'Confirm delete?' : `Delete "${props.note.title}"`}
+              </button>
+            </div>
+          </>
         )}
       </Show>
     </div>
-  )
-}
-
-interface NoteContextMenuProps {
-  x: number
-  y: number
-  onOpenTab: () => void
-  onClose: () => void
-}
-
-const NoteContextMenu: Component<NoteContextMenuProps> = (props) => {
-  function handleKeyDown(e: KeyboardEvent) {
-    if (e.key === 'Escape') props.onClose()
-  }
-
-  return (
-    <>
-      <div class="context-menu-backdrop" onClick={props.onClose} />
-      <div
-        class="context-menu"
-        style={{ left: `${props.x}px`, top: `${props.y}px` }}
-        onKeyDown={handleKeyDown}
-      >
-        <button class="context-menu-item" onClick={props.onOpenTab}>Open in tab</button>
-      </div>
-    </>
-  )
-}
-
-interface ConfirmButtonProps {
-  class: string
-  confirmTitle: string
-  onConfirm: () => void
-}
-
-const ConfirmButton: Component<ConfirmButtonProps> = (props) => {
-  const [confirming, setConfirming] = createSignal(false)
-
-  function handleClick(e: MouseEvent) {
-    e.stopPropagation()
-    if (confirming()) {
-      props.onConfirm()
-    } else {
-      setConfirming(true)
-    }
-  }
-
-  return (
-    <button
-      class={`${props.class}${confirming() ? ' confirming' : ''}`}
-      title={confirming() ? 'Click again to confirm' : props.confirmTitle}
-      onClick={handleClick}
-      onMouseLeave={() => setConfirming(false)}
-    >
-      {confirming() ? '?' : '×'}
-    </button>
   )
 }
 

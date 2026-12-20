@@ -5,7 +5,8 @@ export default defineConfig({
   plugins: [solidPlugin()],
   clearScreen: false,
   server: {
-    port: 5173,
+    // Also update devUrl in src-tauri/tauri.conf.json if this port changes
+    port: 3001,
     strictPort: true,
   },
   build: {

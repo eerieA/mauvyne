@@ -106,30 +106,6 @@ body {
   font-weight: 500;
 }
 
-.folder-delete {
-  opacity: 0;
-  background: none;
-  border: none;
-  color: #666;
-  cursor: pointer;
-  font-size: 1rem;
-  line-height: 1;
-  padding: 0 2px;
-  flex-shrink: 0;
-}
-
-.folder-delete:hover {
-  color: #e07070;
-}
-
-.folder-delete.confirming {
-  opacity: 1;
-  color: #e07070;
-}
-
-.folder-label:hover .folder-delete {
-  opacity: 1;
-}
 
 .note-item {
   display: flex;
@@ -154,10 +130,6 @@ body {
   color: #7cb9e8;
 }
 
-.note-item:hover .note-delete {
-  opacity: 1;
-}
-
 .note-title {
   flex: 1;
   overflow: hidden;
@@ -170,27 +142,6 @@ body {
   color: #555;
   margin-left: 0.4rem;
   white-space: nowrap;
-}
-
-.note-delete {
-  opacity: 0;
-  background: none;
-  border: none;
-  color: #666;
-  cursor: pointer;
-  font-size: 1rem;
-  line-height: 1;
-  padding: 0 2px;
-  flex-shrink: 0;
-}
-
-.note-delete:hover {
-  color: #e07070;
-}
-
-.note-delete.confirming {
-  opacity: 1;
-  color: #e07070;
 }
 
 .note-rename-input {
@@ -298,6 +249,21 @@ body {
 .context-menu-item:hover {
   background: #333;
   color: #e0e0e0;
+}
+
+.context-menu-item.danger {
+  color: #e07070;
+}
+
+.context-menu-item.danger:hover {
+  background: #3a2020;
+  color: #e07070;
+}
+
+.context-menu-separator {
+  height: 1px;
+  background: #3a3a3a;
+  margin: 0.25rem 0;
 }
 
 /* ── Tab strip ── */
