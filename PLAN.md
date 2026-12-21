@@ -59,11 +59,12 @@ Links are stored on disk by title instead of by UUID, in the syntax Obsidian use
 - **Rendering:** replace the regex over rendered HTML (`processWikilinks`) with a markdown-it inline rule. This stops `[[...]]` inside code blocks and inline code from becoming links, and escapes titles by construction
 - **Picker:** inserts `[[Title]]`, or the path-qualified form only when the title is not unique
 - **Rename inside Lichra (ask first):** renaming a note counts the links pointing to it and asks "Update N links?". On yes, rewrite those links and save the affected notes. Renaming a folder does the same for path-qualified links through that folder
+- **Folder rename UI:** folders can't be renamed in the GUI yet (`renameFolder` has no caller). Add it the way notes rename: double-click the folder name or choose "Rename" in its context menu (which today holds only Delete) to edit it inline. A name a sibling folder already has shows a warning and keeps the input open (`isFolderNameTaken`); a valid name runs the link prompt above
 - **Migration:** on load, rewrite `[[uuid]]` → `[[Title]]` (path-qualified if the title is not unique) and save. Replaces `normaliseWikilinks`, which did the opposite
 
-**Files changed:** `src/editor/Editor.tsx`, `src/lib/wikilinks.ts`, `src/lib/markdown.ts`, `src/editor/wikilinkCompletion.ts`, `src/lib/notes.ts`, rename confirmation UI.
+**Files changed:** `src/editor/Editor.tsx`, `src/lib/wikilinks.ts`, `src/lib/markdown.ts`, `src/editor/wikilinkCompletion.ts`, `src/lib/notes.ts`, `src/sidebar/FolderTree.tsx`, rename confirmation UI.
 
-**Verify:** a note open in a tab shows rewritten links after a rename, and typing in it does not bring the old links back; unit tests for resolution (unique, case, path-qualified, ambiguous, missing, alias), migration, and rename rewrite; existing `[[uuid]]` vault opens with readable `[[Title]]` links; the vault's links work when opened in Obsidian; renaming a linked note asks first and updates links only on yes.
+**Verify:** a note open in a tab shows rewritten links after a rename, and typing in it does not bring the old links back; unit tests for resolution (unique, case, path-qualified, ambiguous, missing, alias), migration, and rename rewrite; existing `[[uuid]]` vault opens with readable `[[Title]]` links; the vault's links work when opened in Obsidian; renaming a linked note asks first and updates links only on yes; a folder can be renamed from double-click and its context menu, a sibling's name is refused with a warning, and renaming a folder that path-qualified links go through asks first and updates them only on yes.
 
 ### Phase 4 — Filesystem as source of truth (Tauri)
 
