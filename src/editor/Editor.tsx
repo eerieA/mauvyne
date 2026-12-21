@@ -6,6 +6,7 @@ import { markdown } from '@codemirror/lang-markdown'
 import { languages } from '@codemirror/language-data'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { wikilinkAutocomplete } from './wikilinkCompletion'
+import { externalChange } from './externalChange'
 import type { Note } from '../lib/storage'
 
 interface Props {
@@ -52,18 +53,26 @@ const Editor: Component<Props> = (props) => {
   createEffect(() => {
     const note = props.note
     if (!view || !note) return
-    if (note.id === currentNoteId) return
+    // Reading content here reruns this effect when the store changes the note. Its own
+    // typing already matches, so only a change made outside this editor dispatches.
+    const content = note.content
+    if (note.id === currentNoteId) {
+      const change = externalChange(view.state.doc.toString(), content)
+      if (change) view.dispatch(change)
+      return
+    }
 
     // Snapshot the live state back into the cache before leaving
     if (currentNoteId) {
       stateCache.set(currentNoteId, view.state)
     }
 
-    // Restore or create state for the incoming note
-    if (!stateCache.has(note.id)) {
-      stateCache.set(note.id, makeState(note))
-    }
-    view.setState(stateCache.get(note.id)!)
+    // Restore or create state for the incoming note, catching up on changes made while it was cached
+    const cached = stateCache.get(note.id)
+    const change = cached && externalChange(cached.doc.toString(), content)
+    const state = !cached ? makeState(note) : change ? cached.update(change).state : cached
+    stateCache.set(note.id, state)
+    view.setState(state)
     currentNoteId = note.id
   })
 
