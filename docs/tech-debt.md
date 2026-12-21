@@ -23,6 +23,7 @@
 | 17 | A save pending when a note was deleted (directly or with its folder) wrote the note back, so it reappeared on next load | `deleteNote` clears the note's timer in `saveTimers` before deleting (`notes.ts`) |
 | 18 | Notes with the same title in one folder shared one file, so new `Untitled` notes overwrote each other and deleting one deleted both | `createNote` picks a free title and `renameNote` refuses a sibling's title, compared ignoring case (`titles.ts`, `notes.ts`) |
 | 19 | Overlapping Tauri adapter calls interleaved on the shared index: a save landed in a folder renamed meanwhile, a folder delete dropped another note's index entry, index writes could land out of order | Every adapter call runs through one `createSerialQueue()`, one call at a time (`serialQueue.ts`, `storage-tauri.ts`) |
+| 20 | Failed storage writes became unhandled rejections while the UI showed the change as saved, and a failed vault load left the app on "Loading…" | Every store write goes through `track()`, which shows the failure in a dismissible banner; a load failure shows its error (`notes.ts`, `App.tsx`) |
 
 ## Open
 

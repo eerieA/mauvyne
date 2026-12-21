@@ -151,6 +151,44 @@ describe('createNotesStore save scheduling', () => {
     expect(store.renameNote('a', 'ALPHA')).toBe(true)
   })
 
+  function failingAdapter(notes: Note[]): StorageAdapter {
+    const fail = async () => { throw new Error('disk full') }
+    return { loadAll: async () => ({ notes, folders: [] }), saveNote: fail, deleteNote: fail, saveFolder: fail, deleteFolder: fail }
+  }
+
+  it('reports a failed scheduled save with the note title', async () => {
+    vi.useFakeTimers()
+    const store = createNotesStore(failingAdapter([note('a', 'Alpha')]))
+    await store.load()
+
+    store.updateContent('a', 'edit')
+    await vi.advanceTimersByTimeAsync(300)
+    vi.useRealTimers()
+
+    expect(store.storageError()).toBe('Could not save "Alpha": disk full')
+  })
+
+  it('reports a failed create and a failed delete', async () => {
+    const store = createNotesStore(failingAdapter([note('a', 'Alpha')]))
+    await store.load()
+
+    store.createFolder('Docs', null)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(store.storageError()).toBe('Could not create folder "Docs": disk full')
+
+    await store.deleteNote('a')
+    expect(store.storageError()).toBe('Could not delete "Alpha": disk full')
+  })
+
+  it('clears the reported error when dismissed', async () => {
+    const store = createNotesStore(failingAdapter([note('a', 'Alpha')]))
+    await store.load()
+
+    await store.deleteNote('a')
+    store.dismissStorageError()
+    expect(store.storageError()).toBeNull()
+  })
+
   it('drops the pending save of a deleted note', async () => {
     vi.useFakeTimers()
     const { adapter, saved } = recordingAdapter([note('a', 'A')], [])

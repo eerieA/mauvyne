@@ -91,3 +91,7 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 - Run `npm run dev` and open in browser.
 - Create folders and notes, verify they persist across page reload (IndexedDB).
 - Confirm wikilinks, autocomplete, search, and delete all work as in desktop mode.
+
+## 13. Storage errors
+
+- In the file manager, mark a note's `.md` file read-only, then edit that note in Lichra. Verify a banner at the bottom names the note and the error within about a second, and that Dismiss hides it. Clear the read-only flag afterwards.

@@ -50,6 +50,21 @@ export function createNotesStore(adapter: StorageAdapter) {
   // One pending save per note, so editing note B doesn't cancel note A's save
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
+  // The latest storage failure, shown to the user until dismissed
+  const [storageError, setStorageError] = createSignal<string | null>(null)
+
+  // Every adapter call except loadAll goes through here, so a failed write is reported
+  // instead of lost. The returned promise never rejects: callers need not await it.
+  function track(action: string, write: Promise<unknown>): Promise<void> {
+    return write.then(
+      () => {},
+      (e) => {
+        console.error(`${action}:`, e)
+        setStorageError(`${action}: ${e instanceof Error ? e.message : String(e)}`)
+      },
+    )
+  }
+
   // ── Index maintenance ────────────────────────────────────────────────────
 
   function rebuildIndex() {
@@ -152,7 +167,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     clearTimeout(saveTimers.get(note.id))
     saveTimers.set(note.id, setTimeout(() => {
       saveTimers.delete(note.id)
-      adapter.saveNote(note)
+      track(`Could not save "${note.title}"`, adapter.saveNote(note))
     }, 300))
   }
 
@@ -172,7 +187,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     }
     setNotes(produce((ns) => ns.push(note)))
     addNoteToIndex(note)
-    adapter.saveNote(note)
+    track(`Could not create "${note.title}"`, adapter.saveNote(note))
     return note
   }
 
@@ -180,7 +195,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     const folder: Folder = { id: crypto.randomUUID(), name, parentId }
     setFolders(produce((fs) => fs.push(folder)))
     addFolderToIndex(folder)
-    adapter.saveFolder(folder)
+    track(`Could not create folder "${folder.name}"`, adapter.saveFolder(folder))
     return folder
   }
 
@@ -211,7 +226,7 @@ export function createNotesStore(adapter: StorageAdapter) {
       )
       const updated = notes.find((n) => n.id === id)!
       addNoteToIndex({ ...updated })
-      adapter.saveNote({ ...updated })
+      track(`Could not rename note to "${title}"`, adapter.saveNote({ ...updated }))
     })
     return true
   }
@@ -227,7 +242,7 @@ export function createNotesStore(adapter: StorageAdapter) {
       )
       const updated = folders.find((f) => f.id === id)!
       addFolderToIndex({ ...updated })
-      adapter.saveFolder({ ...updated })
+      track(`Could not rename folder to "${name}"`, adapter.saveFolder({ ...updated }))
     })
   }
 
@@ -238,7 +253,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     const note = notes.find((n) => n.id === id)
     if (note) removeNoteFromIndex({ ...note })
     setNotes((ns) => ns.filter((n) => n.id !== id))
-    await adapter.deleteNote(id)
+    await track(`Could not delete "${note?.title ?? id}"`, adapter.deleteNote(id))
     if (currentId() === id) {
       setCurrentId(notes.length > 0 ? notes[0].id : null)
     }
@@ -255,7 +270,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     const folder = folders.find((f) => f.id === id)
     if (folder) removeFolderFromIndex({ ...folder })
     setFolders((fs) => fs.filter((f) => f.id !== id))
-    await adapter.deleteFolder(id)
+    await track(`Could not delete folder "${folder?.name ?? id}"`, adapter.deleteFolder(id))
   }
 
   function resolveWikilink(id: string): Note | undefined {
@@ -274,7 +289,7 @@ export function createNotesStore(adapter: StorageAdapter) {
       const migrated = normaliseWikilinks(n.content, titleIndex)
       if (migrated === n.content) return n
       const updated = { ...n, content: migrated }
-      adapter.saveNote(updated)
+      track(`Could not update links in "${n.title}"`, adapter.saveNote(updated))
       return updated
     })
     setNotes(migratedNotes)
@@ -306,6 +321,8 @@ export function createNotesStore(adapter: StorageAdapter) {
     resolveWikilink,
     navigateToNote,
     load,
+    storageError,
+    dismissStorageError: () => setStorageError(null),
   }
 }
 

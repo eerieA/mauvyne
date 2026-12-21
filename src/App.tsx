@@ -32,8 +32,18 @@ export default function App() {
   const [store] = createResource(initStore)
 
   return (
-    <Show when={store()} fallback={<div class="loading">Loading…</div>}>
-      {(getStore) => <Workspace store={getStore()} />}
+    // Check the error first: reading store() of a failed resource throws.
+    <Show
+      when={!store.error}
+      fallback={
+        <div class="loading load-error" role="alert">
+          Could not open the vault: {store.error instanceof Error ? store.error.message : String(store.error)}
+        </div>
+      }
+    >
+      <Show when={store()} fallback={<div class="loading">Loading…</div>}>
+        {(getStore) => <Workspace store={getStore()} />}
+      </Show>
     </Show>
   )
 }
@@ -121,6 +131,14 @@ function Workspace(props: { store: ReturnType<typeof createNotesStore> }) {
         <Editor note={store.currentNote()} onInput={handleInput} notes={store.notes as Note[]} />
       </div>
       <Preview html={html()} onClick={handlePreviewClick} />
+      <Show when={store.storageError()}>
+        {(message) => (
+          <div class="storage-error" role="alert">
+            <span>{message()}</span>
+            <button onClick={store.dismissStorageError}>Dismiss</button>
+          </div>
+        )}
+      </Show>
     </div>
   )
 }

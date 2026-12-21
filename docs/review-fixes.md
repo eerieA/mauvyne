@@ -4,14 +4,7 @@ Worklist from a code review of storage, saves and the Tauri adapter. When an ite
 
 ## Fix now
 
-These do not depend on `PLAN.md` Phase 4 and stay relevant after it. Finish them before starting Phase 3: its link-rewriting renames and `[[uuid]]` migration save many notes at once and need error surfacing.
-
-### Storage errors are swallowed
-**File:** `src/lib/notes.ts`
-
-`createNote`, `createFolder`, `renameNote`, `renameFolder`, the `scheduleSave` timer and the migration in `load` call the adapter without awaiting or catching. A failed write (disk full, permissions, a file locked on Windows) becomes an unhandled rejection while the UI shows the change as saved.
-
-**Fix:** catch adapter failures in the store and show them to the user.
+These do not depend on `PLAN.md` Phase 4 and stay relevant after it. Finish them before starting Phase 3.
 
 ### Corrupt `_lichra.json` is read as an empty index
 **File:** `src/lib/storage-tauri.ts`
