@@ -15,7 +15,7 @@ Phases 1–2 are frontend-only. Phases 3–5 change how notes and links are stor
 
 ### Phase 1 — Multi-file tabs (completed)
 
-Replace the single shared `EditorView` with a per-note `EditorState` model. This fixes the undo history leak (see `docs/tech-debt.md`) and enables multiple notes open simultaneously.
+Replace the single shared `EditorView` with a per-note `EditorState` model. This fixes the undo history leak (see `docs/engineering/tech-debt.md`) and enables multiple notes open simultaneously.
 
 #### Phase 1a — Per-note EditorState cache (completed)
 

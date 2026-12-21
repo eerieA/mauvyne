@@ -65,4 +65,4 @@ Notes are stored as plain Markdown files with YAML frontmatter. Folder structure
 
 ## Developer docs
 
-Architecture, data model, storage internals, and roadmap: [docs/architecture.md](docs/architecture.md)
+Architecture, data model, storage internals, and roadmap: [docs/engineering/architecture.md](docs/engineering/architecture.md)

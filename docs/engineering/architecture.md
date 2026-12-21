@@ -145,5 +145,5 @@ A Blender-style free-form layout: the workspace is divided into *areas* that can
 
 **Light theme** — add a light colour scheme as an alternative to the current dark theme. Controlled by a toggle in settings, persisted in `lichra-prefs.json`. Implemented via CSS custom properties (`--color-bg`, `--color-text`, etc.) replacing all hardcoded colour values throughout `src/styles.css`.
 
-**Pre-requisite:** before implementing, migrate SVG icon imports from `<img src={url}>` to inline SolidJS components using `vite-plugin-solid-svg` — this restores `currentColor` support so icons respond to CSS theme variables. See `docs/tech-debt.md` for the migration details.
+**Pre-requisite:** before implementing, migrate SVG icon imports from `<img src={url}>` to inline SolidJS components using `vite-plugin-solid-svg` — this restores `currentColor` support so icons respond to CSS theme variables. See `docs/engineering/tech-debt.md` for the migration details.
 

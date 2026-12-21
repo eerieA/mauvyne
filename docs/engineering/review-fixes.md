@@ -1,6 +1,6 @@
 # Review fixes
 
-Worklist from a code review of storage, saves and the Tauri adapter. When an item is fixed, add a row for it to the Resolved table in `docs/tech-debt.md` and remove it here. Delete this file once it is empty.
+Worklist from a code review of storage, saves and the Tauri adapter. When an item is fixed, add a row for it to the Resolved table in `docs/engineering/tech-debt.md` and remove it here. Delete this file once it is empty.
 
 ## Absorbed by Phase 4
 
