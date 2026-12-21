@@ -2,17 +2,6 @@
 
 Worklist from a code review of storage, saves and the Tauri adapter. When an item is fixed, add a row for it to the Resolved table in `docs/tech-debt.md` and remove it here. Delete this file once it is empty.
 
-## Fix now
-
-These do not depend on `PLAN.md` Phase 4 and stay relevant after it. Finish them before starting Phase 3.
-
-### `fs:scope` allows the whole disk
-**File:** `src-tauri/capabilities/default.json`
-
-`fs:read-all` and `fs:write-all` with an `fs:scope` of `**` let the webview read and write any file the user can. No script path from note content is open today (markdown-it's `html` option is off, Mermaid runs at its default `strict` security level, and the CSP sets `script-src 'self'`), so this is defence in depth: any future XSS would get full disk access.
-
-**Fix:** drop the static `**` scope and allow the vault path at runtime once it is picked, since it is not known at build time.
-
 ## Absorbed by Phase 4
 
 Phase 4 in `PLAN.md` removes the code behind these. Fixing them earlier would be rework. Check each one off when Phase 4 lands.

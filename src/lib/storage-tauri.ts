@@ -45,9 +45,13 @@ async function getOrPickVaultPath(): Promise<string> {
   const saved = await store.get<string>(VAULT_KEY)
   if (saved) return saved
 
+  // The fs capability allows no paths of its own. `recursive` makes the dialog allow the
+  // chosen folder and everything in it for this session; on later launches the Rust setup
+  // in `src-tauri/src/lib.rs` allows the saved path, so STORE_FILE and VAULT_KEY must match it.
   const chosen = await openDialog({
     title: 'Choose your Lichra vault folder',
     directory: true,
+    recursive: true,
   })
   if (!chosen) throw new Error('No vault folder selected')
 

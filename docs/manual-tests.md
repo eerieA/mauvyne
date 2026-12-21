@@ -96,3 +96,9 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 
 - In the file manager, mark a note's `.md` file read-only, then edit that note in Lichra. Verify a banner at the bottom names the note and the error within about a second, and that Dismiss hides it. Clear the read-only flag afterwards.
 - Close Lichra, copy `_lichra.json` somewhere safe, then delete its last character so it is not valid JSON. Start Lichra. Verify it shows "Could not open the vault" naming `_lichra.json`, and that the file and the notes in subfolders are unchanged on disk. Put the copy back afterwards.
+
+## 14. Vault-only file access
+
+- Start Lichra with an existing vault. Verify notes and folders load, and that editing, creating, renaming and deleting notes and folders still work.
+- Close Lichra, move `%APPDATA%\dev.lichra.app\lichra-prefs.json` somewhere safe, and start Lichra. Pick a vault folder in the dialog. Verify it loads and a new note saves to disk. Close Lichra, start it again, and verify the same vault opens without the dialog. Put the original prefs file back afterwards.
+- With Lichra open (`npm run tauri dev`), run `await window.__TAURI_INTERNALS__.invoke('plugin:fs|exists', { path: 'C:\\Windows' })` in the dev tools console. Verify it prints `Uncaught forbidden path: C:\Windows, ...` (the console calls it uncaught because nothing catches the rejection). The same call with a path inside the vault prints `true`.
