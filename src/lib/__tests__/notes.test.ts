@@ -253,6 +253,42 @@ describe('createNotesStore save scheduling', () => {
     expect(store.renameFolder('p', 'PROJECTS')).toBe(true)
   })
 
+  it('refuses a rename to a title that cannot be a file name or a link', async () => {
+    const { adapter, saved } = recordingAdapter([note('a', 'Alpha')], [])
+    const store = createNotesStore(adapter)
+    await store.load()
+
+    for (const title of ['a:b', 'C#', 'CON', 'Etc.']) expect(store.renameNote('a', title)).toBe(false)
+    expect(store.notes[0].title).toBe('Alpha')
+    expect(saved).not.toContain('a')
+  })
+
+  it('refuses a folder create or rename to an invalid or skipped name', async () => {
+    const { adapter } = recordingAdapter([], [folder('a', 'Archive')])
+    const store = createNotesStore(adapter)
+    await store.load()
+
+    for (const name of ['a/b', '..', 'C#', 'NUL', '.git', 'node_modules']) {
+      expect(store.createFolder(name, null)).toBeUndefined()
+      expect(store.renameFolder('a', name)).toBe(false)
+    }
+    expect(store.folders).toHaveLength(1)
+    expect(store.getFolderById('a')!.name).toBe('Archive')
+  })
+
+  it('still saves edits to a note whose existing title is invalid', async () => {
+    vi.useFakeTimers()
+    const { adapter, saved } = recordingAdapter([note('a', 'C# tips')], [])
+    const store = createNotesStore(adapter)
+    await store.load()
+
+    store.updateContent('a', 'edit')
+    vi.advanceTimersByTime(300)
+    vi.useRealTimers()
+
+    expect(saved).toContain('a')
+  })
+
   function failingAdapter(notes: Note[]): StorageAdapter {
     const fail = async () => { throw new Error('disk full') }
     return { loadAll: async () => ({ notes, folders: [] }), saveNote: fail, deleteNote: fail, saveFolder: fail, deleteFolder: fail }

@@ -19,9 +19,9 @@ const Sidebar: Component<Props> = (props) => {
   const [newFolder, setNewFolder] = createSignal(false)
   const [folderDraft, setFolderDraft] = createSignal('')
 
-  const isDuplicateFolderName = createMemo(() => {
+  const folderNameWarning = createMemo(() => {
     const name = folderDraft().trim()
-    return name !== '' && props.store.isFolderNameTaken(selectedFolderId(), name)
+    return name === '' ? null : props.store.folderNameProblem(selectedFolderId(), name)
   })
   const [openFolderIds, setOpenFolderIds] = createSignal<Set<string>>(new Set())
 
@@ -167,8 +167,8 @@ const Sidebar: Component<Props> = (props) => {
             }}
             ref={(el) => setTimeout(() => el.focus(), 0)}
           />
-          <Show when={isDuplicateFolderName()}>
-            <span class="new-folder-warning">A folder with this name already exists here</span>
+          <Show when={folderNameWarning()}>
+            <span class="new-folder-warning">{folderNameWarning()}</span>
           </Show>
         </div>
       </Show>

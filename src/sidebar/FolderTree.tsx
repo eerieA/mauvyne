@@ -64,11 +64,11 @@ const FolderNode: Component<NodeProps> = (props) => {
   const [editing, setEditing] = createSignal(false)
   const [draft, setDraft] = createSignal('')
 
-  const isDuplicateName = createMemo(() => {
+  const nameWarning = createMemo(() => {
     const d = draft().trim()
-    if (d === '' || props.folderId === null) return false
+    if (d === '' || d === props.label || props.folderId === null) return null
     const parentId = props.store.getFolderById(props.folderId)?.parentId ?? null
-    return props.store.isFolderNameTaken(parentId, d, props.folderId)
+    return props.store.folderNameProblem(parentId, d, props.folderId)
   })
 
   function startRename() {
@@ -131,8 +131,8 @@ const FolderNode: Component<NodeProps> = (props) => {
               }}
               ref={(el) => setTimeout(() => el.focus(), 0)}
             />
-            <Show when={isDuplicateName()}>
-              <span class="note-rename-warning">A folder here already has this name</span>
+            <Show when={nameWarning()}>
+              <span class="note-rename-warning">{nameWarning()}</span>
             </Show>
           </div>
         </Show>
@@ -210,9 +210,10 @@ const NoteItem: Component<NoteItemProps> = (props) => {
 
   const isActive = () => props.store.currentId() === props.note.id
 
-  const isDuplicateTitle = createMemo(() => {
+  const titleWarning = createMemo(() => {
     const d = draft().trim()
-    return d !== '' && props.store.isTitleTaken(props.note.folderId, d, props.note.id)
+    if (d === '' || d === props.note.title) return null
+    return props.store.noteTitleProblem(props.note.id, d)
   })
 
   function startRename() {
@@ -272,8 +273,8 @@ const NoteItem: Component<NoteItemProps> = (props) => {
             }}
             ref={(el) => setTimeout(() => el.focus(), 0)}
           />
-          <Show when={isDuplicateTitle()}>
-            <span class="note-rename-warning">A note in this folder already has this title</span>
+          <Show when={titleWarning()}>
+            <span class="note-rename-warning">{titleWarning()}</span>
           </Show>
         </div>
       </Show>

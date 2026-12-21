@@ -22,6 +22,8 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 - Rename a note. Verify the sidebar title updates and the `.md` file on disk is renamed. Links to it are covered in section 15.
 - Rename a note to the title of another note in the same folder, in different case (e.g. `alpha` for `Alpha`). Verify the duplicate-title warning is shown, the input stays open, and Escape cancels without renaming.
 - Rename a note to the title of a note in another folder. Verify the rename goes through.
+- Rename a note to `a:b`, `C#`, `CON` and `Etc.` in turn. Verify each shows a warning saying why, pressing Enter keeps the input open, and the warning goes away once the title is valid.
+- Rename a folder to `a/b`, then use **+ Folder** to create one named `.git`. Verify both are refused with a warning.
 
 ## 4. Editor basics
 
@@ -92,7 +94,7 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 - Run `npm run dev` and open in browser.
 - Create folders and notes, verify they persist across page reload (IndexedDB).
 - Confirm wikilinks, autocomplete, search, and delete all work as in desktop mode.
-- Run section 15 as well. It is storage-agnostic.
+- Run sections 3 (sidebar behaviour only) and 15 as well. They are storage-agnostic.
 
 ## 13. Storage errors
 

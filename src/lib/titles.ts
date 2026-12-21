@@ -17,3 +17,25 @@ export function freeTitle(base: string, taken: string[]): string {
   while (isTaken(`${base} ${n}`)) n++
   return `${base} ${n}`
 }
+
+// Windows treats these as devices, whatever the case and whatever follows a dot (`con.md`).
+const RESERVED_NAME = /^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])\s*(\.|$)/i
+
+// Why a note title or folder name can't be used, as a warning to show, or null if it can. The
+// strictest system's rules apply everywhere, in both storage modes, so a vault can move between them.
+export function nameProblem(name: string): string | null {
+  const illegal = name.match(/[<>:"/\\|?*]/)
+  if (illegal) return `A name can't contain ${illegal[0]}`
+  if (/[\x00-\x1f\x7f]/.test(name)) return "A name can't contain control characters"
+  // Valid in a file name, but they end or split a wikilink's target
+  const breaksLinks = name.match(/[#[\]]/)
+  if (breaksLinks) return `A name can't contain ${breaksLinks[0]}, because links to it would break`
+  if (/[. ]$/.test(name)) return "A name can't end with a dot or a space"
+  if (RESERVED_NAME.test(name)) return 'Windows reserves this name'
+  return null
+}
+
+// Folders other tools keep their own files in. Lichra never shows them.
+export function isSkippedFolder(name: string): boolean {
+  return name.startsWith('.') || name.toLowerCase() === 'node_modules'
+}

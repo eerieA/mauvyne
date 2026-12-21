@@ -2,7 +2,7 @@ import { createSignal } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import type { Note, Folder, StorageAdapter } from './storage'
 import { linkIndex, migrateIdLinks, planLinkUpdates, type LinkIndex } from './wikilinks'
-import { freeTitle, sameTitle } from './titles'
+import { freeTitle, isSkippedFolder, nameProblem, sameTitle } from './titles'
 
 export type { Note, Folder }
 
@@ -182,9 +182,12 @@ export function createNotesStore(adapter: StorageAdapter) {
     }, 300))
   }
 
+  // Why note `id` can't be renamed to `title`, as a warning to show, or null if it can.
   // Notes in one folder are files in one directory, so their titles must differ (see titles.ts).
-  function isTitleTaken(folderId: string | null, title: string, exceptId?: string): boolean {
-    return notes.some((n) => n.folderId === folderId && n.id !== exceptId && sameTitle(n.title, title))
+  function noteTitleProblem(id: string, title: string): string | null {
+    const folderId = getNoteById(id)?.folderId ?? null
+    const taken = notes.some((n) => n.folderId === folderId && n.id !== id && sameTitle(n.title, title))
+    return nameProblem(title) ?? (taken ? 'A note in this folder already has this title' : null)
   }
 
   // A copy, because the indexes the prompt keeps must not follow edits made while it is open.
@@ -226,14 +229,17 @@ export function createNotesStore(adapter: StorageAdapter) {
     return note
   }
 
+  // Why a folder in `parentId` can't have `name`, as a warning to show, or null if it can.
   // A folder is a directory on disk, so sibling folder names must differ like note titles do.
-  function isFolderNameTaken(parentId: string | null, name: string, exceptId?: string): boolean {
-    return folders.some((f) => f.parentId === parentId && f.id !== exceptId && sameTitle(f.name, name))
+  function folderNameProblem(parentId: string | null, name: string, exceptId?: string): string | null {
+    if (isSkippedFolder(name)) return 'Lichra hides folders with this name'
+    const taken = folders.some((f) => f.parentId === parentId && f.id !== exceptId && sameTitle(f.name, name))
+    return nameProblem(name) ?? (taken ? 'A folder here already has this name' : null)
   }
 
-  // Returns undefined, changing nothing, when a sibling folder already has the name.
+  // Returns undefined, changing nothing, when `folderNameProblem` finds one.
   function createFolder(name: string, parentId: string | null): Folder | undefined {
-    if (isFolderNameTaken(parentId, name)) return undefined
+    if (folderNameProblem(parentId, name)) return undefined
     const folder: Folder = { id: crypto.randomUUID(), name, parentId }
     setFolders(produce((fs) => fs.push(folder)))
     addFolderToIndex(folder)
@@ -256,10 +262,10 @@ export function createNotesStore(adapter: StorageAdapter) {
     })
   }
 
-  // Returns false, changing nothing, when a sibling already has the title.
+  // Returns false, changing nothing, when `noteTitleProblem` finds one.
   function renameNote(id: string, title: string): boolean {
     const existing = notes.find((n) => n.id === id)
-    if (!existing || isTitleTaken(existing.folderId, title, id)) return false
+    if (!existing || noteTitleProblem(id, title)) return false
     const before = currentLinks()
     withIndexRollback(() => {
       removeNoteFromIndex({ ...existing })
@@ -275,10 +281,10 @@ export function createNotesStore(adapter: StorageAdapter) {
     return true
   }
 
-  // Returns false, changing nothing, when a sibling folder already has the name.
+  // Returns false, changing nothing, when `folderNameProblem` finds one.
   function renameFolder(id: string, name: string): boolean {
     const existing = folders.find((f) => f.id === id)
-    if (!existing || isFolderNameTaken(existing.parentId, name, id)) return false
+    if (!existing || folderNameProblem(existing.parentId, name, id)) return false
     const before = currentLinks()
     withIndexRollback(() => {
       removeFolderFromIndex({ ...existing })
@@ -357,8 +363,8 @@ export function createNotesStore(adapter: StorageAdapter) {
     getChildFolders,
     getNotesInFolder,
     getFolderById,
-    isTitleTaken,
-    isFolderNameTaken,
+    noteTitleProblem,
+    folderNameProblem,
     createNote,
     createFolder,
     updateContent,
