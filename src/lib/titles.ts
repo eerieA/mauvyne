@@ -1,7 +1,12 @@
 // Two titles in one folder name the same file when they match ignoring case: Windows and
 // default macOS filesystems are case-insensitive, and the rule must hold wherever the vault goes.
 export function sameTitle(a: string, b: string): boolean {
-  return a.trim().toLowerCase() === b.trim().toLowerCase()
+  return titleKey(a) === titleKey(b)
+}
+
+// The form two titles share when `sameTitle` matches them, for keying a lookup by title.
+export function titleKey(title: string): string {
+  return title.trim().toLowerCase()
 }
 
 // `base`, else the first of `base 2`, `base 3`, ... that no title in `taken` matches.
