@@ -52,8 +52,8 @@ export function createNotesStore(adapter: StorageAdapter) {
   const [childFolders, setChildFolders] = createSignal<ChildFolders>(new Map())
   const [folderNotes, setFolderNotes] = createSignal<FolderNotes>(new Map())
 
-  // id → note map for wikilink resolution — O(1) lookup, unambiguous across duplicate titles
-  const [idIndex, setIdIndex] = createSignal<Map<string, Note>>(new Map())
+  // id → note map: O(1) lookup for the id a rendered link carries, unambiguous across duplicate titles
+  const [noteById, setNoteById] = createSignal<Map<string, Note>>(new Map())
 
   // One pending save per note, so editing note B doesn't cancel note A's save
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>()
@@ -85,7 +85,7 @@ export function createNotesStore(adapter: StorageAdapter) {
 
     const ii = new Map<string, Note>()
     for (const n of notes) ii.set(n.id, n)
-    setIdIndex(ii)
+    setNoteById(ii)
   }
 
   function removeNoteFromIndex(note: Note) {
@@ -95,7 +95,7 @@ export function createNotesStore(adapter: StorageAdapter) {
       if (arr) next.set(note.folderId, arr.filter((n) => n.id !== note.id))
       return next
     })
-    setIdIndex((prev) => {
+    setNoteById((prev) => {
       const next = new Map(prev)
       next.delete(note.id)
       return next
@@ -111,7 +111,7 @@ export function createNotesStore(adapter: StorageAdapter) {
       next.set(note.folderId, arr)
       return next
     })
-    setIdIndex((prev) => {
+    setNoteById((prev) => {
       const next = new Map(prev)
       next.set(note.id, note)
       return next
@@ -143,13 +143,13 @@ export function createNotesStore(adapter: StorageAdapter) {
 
   function withIndexRollback<T>(fn: () => T): T {
     const snapFolderNotes = folderNotes()
-    const snapTitleIndex = idIndex()
+    const snapNoteById = noteById()
     const snapChildFolders = childFolders()
     try {
       return fn()
     } catch (e) {
       setFolderNotes(snapFolderNotes)
-      setIdIndex(snapTitleIndex)
+      setNoteById(snapNoteById)
       setChildFolders(snapChildFolders)
       throw e
     }
@@ -321,8 +321,8 @@ export function createNotesStore(adapter: StorageAdapter) {
     await track(`Could not delete folder "${folder?.name ?? id}"`, adapter.deleteFolder(id))
   }
 
-  function resolveWikilink(id: string): Note | undefined {
-    return idIndex().get(id)
+  function getNoteById(id: string): Note | undefined {
+    return noteById().get(id)
   }
 
   function navigateToNote(id: string) {
@@ -366,7 +366,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     renameFolder,
     deleteNote,
     deleteFolder,
-    resolveWikilink,
+    getNoteById,
     navigateToNote,
     linkPrompt,
     load,

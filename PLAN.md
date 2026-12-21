@@ -76,7 +76,7 @@ The vault folder is the database: no index file, no Lichra-specific frontmatter.
 - **Preserve user frontmatter:** keep any other frontmatter (e.g. `tags` written by another tool) verbatim. Today `serializeFrontmatter` writes only `id`/`title`/`updatedAt`, so other keys are lost on save
 - **Remove `_lichra.json`:** folders are directories; the note → file map is built by scanning at load and kept in memory
 - **Skip dot-folders** (`.lichra/`, `.obsidian/`, `.git/`) when scanning
-- **Title validation in the GUI:** warn when a title can't be a file name (`< > : " / \ | ? *`, control characters, trailing dot or space, reserved names like `CON`/`NUL`) or when another note in the same folder already has it. Replaces the silent `_` substitution in `sanitizeFilename`. Same rules in browser mode, so a vault can move between modes
+- **Title validation in the GUI:** warn when a title can't be a file name (`< > : " / \ | ? *`, control characters, trailing dot or space, reserved names like `CON`/`NUL`), when it contains `#`, `|`, `[` or `]` (valid file name characters, but a wikilink can't name such a note, because they end or split the link target), or when another note in the same folder already has it. Folder names get the same checks, since `[[Folder/Title]]` paths run through them. Replaces the silent `_` substitution in `sanitizeFilename`. Same rules in browser mode, so a vault can move between modes
 - **Migration:** on first load, strip `id`/`title`/`updatedAt` from frontmatter and delete `_lichra.json`. A title that was sanitized for its file name takes the file name
 
 **Files changed:** `src/lib/storage-tauri.ts`, `src/lib/notes.ts`, title input UI in `src/sidebar/FolderTree.tsx` / `src/sidebar/Sidebar.tsx`.

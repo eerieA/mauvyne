@@ -101,7 +101,7 @@ function Workspace(props: { store: ReturnType<typeof createNotesStore> }) {
   function handlePreviewClick(e: MouseEvent) {
     const target = (e.target as HTMLElement).closest<HTMLElement>('.wikilink')
     if (!target) return
-    const found = store.resolveWikilink(target.dataset.note ?? '')
+    const found = store.getNoteById(target.dataset.note ?? '')
     if (found) store.navigateToNote(found.id)
   }
 
