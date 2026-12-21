@@ -16,9 +16,9 @@
 | 10 | Wikilink authoring gap | The `[[` picker inserts a link that resolves immediately; links written elsewhere resolve by title with no load-time rewrite (`wikilinkCompletion.ts`) |
 | 11 | Undo history shared across notes | Per-note `Map<noteId, EditorState>` in `Editor.tsx`, so history, cursor, and scroll are scoped per note |
 | 12 | Shared save timer dropped pending saves when switching notes within 300 ms | One debounce timer per note in `scheduleSave` (`notes.ts`) |
-| 13 | Folder rename left `notePaths` stale, so deleted notes reappeared on next load | `rebaseNotePaths()` updates the index paths inside a renamed folder (`storage-tauri.ts`) |
+| 13 | Folder rename left `notePaths` stale, so deleted notes reappeared on next load | `rebaseNotePaths()` updates the index paths inside a renamed folder (`vaultPaths.ts`) |
 | 14 | Note titles inserted unescaped into preview HTML | The wikilink rule in `markdown.ts` escapes the title |
-| 15 | Saving a note discarded frontmatter written by other tools (e.g. Obsidian `tags`) | `saveNote` keeps non-Lichra frontmatter lines verbatim via `extraFrontmatterLines()` (`storage-tauri.ts`) |
+| 15 | Saving a note discarded frontmatter written by other tools (e.g. Obsidian `tags`) | `saveNote` keeps non-Lichra frontmatter lines verbatim via `extraFrontmatterLines()` (`frontmatter.ts`) |
 | 16 | Parent-folder walk copied in four places, none guarding a `parentId` cycle, so a corrupt index hung the UI | One `folderChain()` that stops on a missing folder or a repeated id (`folderPaths.ts`) |
 | 17 | A save pending when a note was deleted (directly or with its folder) wrote the note back, so it reappeared on next load | `deleteNote` clears the note's timer in `saveTimers` before deleting (`notes.ts`) |
 | 18 | Notes with the same title in one folder shared one file, so new `Untitled` notes overwrote each other and deleting one deleted both | `createNote` picks a free title and `renameNote` refuses a sibling's title, compared ignoring case (`titles.ts`, `notes.ts`) |
@@ -27,6 +27,7 @@
 | 21 | A corrupt `_lichra.json` was read as an empty index, so notes in subfolders moved to the vault root on their next save and the folder list was overwritten | `readIndex` throws instead, and the app shows the error without touching the vault (`storage-tauri.ts`) |
 | 22 | The fs capability allowed the webview to read and write anywhere on disk | The capability allows no paths; the folder dialog allows the vault it picks, and Rust setup allows the saved vault at launch (`default.json`, `lib.rs`, `storage-tauri.ts`) |
 | 23 | Only the new-folder input refused a sibling folder's name, so the store let two sibling folders share one directory, and a path-qualified link could match both | `createFolder` and `renameFolder` refuse a sibling's name, compared ignoring case (`notes.ts`) |
+| 24 | Pure helpers lived in adapter modules, so their tests had to mock all three Tauri plugins, and `storage.ts` mixed the adapter interface with the IndexedDB adapter | Helpers moved to `frontmatter.ts` and `vaultPaths.ts`, and the IndexedDB adapter to `storage-indexeddb.ts` |
 
 ## Open
 

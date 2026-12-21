@@ -33,10 +33,3 @@ Folders exist only in `_lichra.json`, so a user who deletes a corrupt index to g
 The scan enters `.git`, `.obsidian`, `node_modules` and any other folder, which slows loading and imports any `.md` file found there as a note.
 
 **Resolved by:** Phase 4 "Skip dot-folders". `node_modules` is not a dot-folder, so decide during Phase 4 whether it needs its own rule.
-
-### Pure helpers live in adapter modules
-**Files:** `src/lib/storage-tauri.ts`, `src/lib/storage.ts`
-
-`storage-tauri.test.ts` mocks all three Tauri plugins only to import pure helpers (frontmatter, path resolution). `storage.ts` holds both the `StorageAdapter` interface and the whole IndexedDB adapter with its migration.
-
-**Resolved by:** Phase 4's rewrite of `storage-tauri.ts`. Move the pure helpers into their own module as part of it, and split the IndexedDB adapter out of `storage.ts` at the same time.

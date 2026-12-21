@@ -2,41 +2,20 @@ import { readTextFile, writeTextFile, remove, mkdir, readDir, exists } from '@ta
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { load as loadStore } from '@tauri-apps/plugin-store'
 import type { StorageAdapter, Note, Folder } from './storage'
-import { folderChain } from './folderPaths'
+import { extraFrontmatterLines, parseFrontmatter, serializeFrontmatter } from './frontmatter'
 import { createSerialQueue } from './serialQueue'
+import {
+  buildFolderChildMap,
+  buildFolderMap,
+  folderPath,
+  noteDiskPath,
+  rebaseNotePaths,
+  resolveFolderIdByPath,
+} from './vaultPaths'
 
 const STORE_FILE = 'lichra-prefs.json'
 const VAULT_KEY = 'vaultPath'
 const INDEX_FILE = '_lichra.json'
-
-// ── Frontmatter ────────────────────────────────────────────────────────────
-
-export function parseFrontmatter(raw: string): { meta: Record<string, string>; body: string } {
-  const normalised = raw.replace(/\r\n/g, '\n')
-  const match = normalised.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/)
-  if (!match) return { meta: {}, body: raw }
-  const meta: Record<string, string> = {}
-  for (const line of match[1].split('\n')) {
-    const colon = line.indexOf(':')
-    if (colon === -1) continue
-    meta[line.slice(0, colon).trim()] = line.slice(colon + 1).trim()
-  }
-  return { meta, body: match[2] }
-}
-
-// extraLines are written verbatim after meta (see extraFrontmatterLines)
-export function serializeFrontmatter(meta: Record<string, string>, body: string, extraLines: string[] = []): string {
-  const lines = [...Object.entries(meta).map(([k, v]) => `${k}: ${v}`), ...extraLines]
-  return `---\n${lines.join('\n')}\n---\n${body}`
-}
-
-// Frontmatter lines written by other tools (tags, aliases, ...), kept verbatim so that
-// multi-line YAML survives a save. Drops only the top-level lines for ownKeys.
-export function extraFrontmatterLines(raw: string, ownKeys: string[]): string[] {
-  const match = raw.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n?/)
-  if (!match) return []
-  return match[1].split('\n').filter((line) => !ownKeys.some((k) => line.startsWith(`${k}:`)))
-}
 
 // ── Vault path ─────────────────────────────────────────────────────────────
 
@@ -60,53 +39,12 @@ async function getOrPickVaultPath(): Promise<string> {
   return chosen
 }
 
-// ── Path helpers ───────────────────────────────────────────────────────────
-
-export function buildFolderMap(folders: Folder[]): Map<string, Folder> {
-  return new Map(folders.map((f) => [f.id, f]))
-}
-
-// Maps `parentId` (or '' for root) → (name → Folder), for O(1) path segment lookup
-export function buildFolderChildMap(folders: Folder[]): Map<string, Map<string, Folder>> {
-  const m = new Map<string, Map<string, Folder>>()
-  for (const f of folders) {
-    const key = f.parentId ?? ''
-    if (!m.has(key)) m.set(key, new Map())
-    m.get(key)!.set(f.name, f)
-  }
-  return m
-}
-
-export function folderPath(vault: string, folder: Folder, folderMap: Map<string, Folder>): string {
-  const parts = folderChain(folder.id, (id) => folderMap.get(id)).map((f) => f.name)
-  return [vault, ...parts].join('/')
-}
-
-function noteDiskPath(vault: string, note: Note, folderMap: Map<string, Folder>): string {
-  if (note.folderId === null) return `${vault}/${sanitizeFilename(note.title)}.md`
-  const folder = folderMap.get(note.folderId)
-  if (!folder) return `${vault}/${sanitizeFilename(note.title)}.md`
-  const dir = folderPath(vault, folder, folderMap)
-  return `${dir}/${sanitizeFilename(note.title)}.md`
-}
-
-function sanitizeFilename(name: string): string {
-  return name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim() || 'Untitled'
-}
-
 // ── Index (folders + note path registry) ──────────────────────────────────
 
 interface VaultIndex {
   folders: Folder[]
   // maps note id → relative path from vault root (tracks renames)
   notePaths: Record<string, string>
-}
-
-// After a folder moves from oldRel to newRel, point its notes (including nested) at the new location
-export function rebaseNotePaths(notePaths: Record<string, string>, oldRel: string, newRel: string): void {
-  for (const [noteId, relPath] of Object.entries(notePaths)) {
-    if (relPath.startsWith(oldRel + '/')) notePaths[noteId] = newRel + relPath.slice(oldRel.length)
-  }
 }
 
 async function readIndex(vault: string): Promise<VaultIndex> {
@@ -162,20 +100,6 @@ async function scanDir(
       })
     }
   }
-}
-
-export function resolveFolderIdByPath(
-  relPath: string,
-  folderChildMap: Map<string, Map<string, Folder>>,
-): string | null {
-  const parts = relPath.split('/')
-  let parentId: string | null = null
-  for (const part of parts) {
-    const match: Folder | undefined = folderChildMap.get(parentId ?? '')?.get(part)
-    if (!match) return null
-    parentId = match.id
-  }
-  return parentId
 }
 
 // ── Merge vault from disk ──────────────────────────────────────────────────

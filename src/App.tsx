@@ -8,7 +8,7 @@ import { renderer } from './lib/markdown'
 import { createNotesStore } from './lib/notes'
 import { folderChain } from './lib/folderPaths'
 import { linkIndex } from './lib/wikilinks'
-import { createIndexedDBAdapter } from './lib/storage'
+import { createIndexedDBAdapter } from './lib/storage-indexeddb'
 import type { Folder, Note } from './lib/storage'
 
 const DEBOUNCE_MS = 75
