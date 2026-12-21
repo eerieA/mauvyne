@@ -37,21 +37,11 @@ Wikilinks are stored by title (`[[Title]]`, `[[folder/Title]]`) so other tools c
 | Browser | IndexedDB | Browser internal store |
 | Desktop (Tauri) | Filesystem | `<vault>/<folder/path>/<title>.md` |
 
-Each `.md` file in the vault has a small YAML frontmatter block:
+On desktop the vault folder is the database. A note's title is its file name, a folder is a directory, and `updatedAt` is the file's modified time. Note and folder ids are assigned when the vault is scanned at load and are never written to disk. `src/lib/storage-tauri.ts` keeps each note's title and folder as they are on disk, and works out file paths from those.
 
-```
----
-id: <uuid>
-title: Note Title
-updatedAt: <unix ms>
----
+Lichra writes no metadata of its own. Frontmatter already in a file is kept exactly and left out of `Note.content`, so the editor doesn't show it. Line endings are kept too: content uses `\n` in memory and goes back to the file's own style on save.
 
-Note content here...
-```
-
-Folder structure is mirrored as real subdirectories. A `_lichra.json` file at the vault root stores folder UUIDs and tracks note paths across renames. This is the only non-Markdown file in the vault.
-
-Both the frontmatter block and `_lichra.json` go away in v2 (see *Filesystem as source of truth* below). The only Lichra file left in the vault will be the `.lichra/` cache folder.
+A save writes `<title>.md.lichra-tmp` next to the note and renames it over the note. A crash can leave that temporary file behind; it is never loaded as a note.
 
 ### Vault path persistence (desktop)
 
@@ -83,9 +73,9 @@ See [tech-debt.md](tech-debt.md) for a prioritised list of issues to address bef
 
 **Wikilink polish**: suppress the `[[` autocomplete picker when the cursor is inside a fenced code block, using `syntaxTree` from `@codemirror/language`.
 
-**Title-based wikilinks**: links are stored as `[[Title]]` (Obsidian syntax: `[[folder/Title]]` for non-unique titles, `[[Title|shown text]]`, `[[Title#Heading]]`) instead of `[[uuid]]`, so the vault's links work in other tools. Links are parsed by a markdown-it inline rule rather than a regex over rendered HTML. A bare title matching several notes renders as ambiguous instead of picking one. Renaming a note or folder, or creating a note that makes a bare link ambiguous, asks before rewriting the links affected. Existing `[[uuid]]` links are migrated on load.
+**Title-based wikilinks**: links are stored as `[[Title]]` (Obsidian syntax: `[[folder/Title]]` for non-unique titles, `[[Title|shown text]]`, `[[Title#Heading]]`) instead of `[[uuid]]`, so the vault's links work in other tools. Links are parsed by a markdown-it inline rule rather than a regex over rendered HTML. A bare title matching several notes renders as ambiguous instead of picking one. Renaming a note or folder, or creating a note that makes a bare link ambiguous, asks before rewriting the links affected.
 
-**Filesystem as source of truth (Tauri)**: the vault is plain Markdown plus folders. Title = file name, ids exist only in memory, and `updatedAt` comes from the file's modified time. `_lichra.json` is removed, and the note → file map is built by scanning. Lichra writes no frontmatter of its own and preserves frontmatter written by other tools. The GUI warns about titles that can't be file names or that collide within a folder. Dot-folders are skipped when scanning.
+**Filesystem as source of truth (Tauri)**: the vault is plain Markdown plus folders, with no index file or Lichra-specific frontmatter (see *Storage* above). The GUI warns about titles that can't be file names or that collide within a folder. Deleting sends notes and folders to the OS trash.
 
 **Config to change vault (Tauri)**: provide UI to change the previously selected vault folder. On confirmation, recreate the adapter and store from the new vault path and clear open tabs and cached editor states.
 

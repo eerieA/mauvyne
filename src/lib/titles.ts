@@ -31,8 +31,15 @@ export function nameProblem(name: string): string | null {
   const breaksLinks = name.match(/[#[\]]/)
   if (breaksLinks) return `A name can't contain ${breaksLinks[0]}, because links to it would break`
   if (/[. ]$/.test(name)) return "A name can't end with a dot or a space"
+  if (name.startsWith('.')) return "A name can't start with a dot, because Lichra skips hidden files"
   if (RESERVED_NAME.test(name)) return 'Windows reserves this name'
   return null
+}
+
+// Hidden files are other tools' own, such as the `._Note.md` copies macOS leaves on shared drives.
+// Tauri also refuses to open them on macOS and Linux, which would stop the whole vault loading.
+export function isSkippedFile(name: string): boolean {
+  return name.startsWith('.')
 }
 
 // Folders other tools keep their own files in. Lichra never shows them.

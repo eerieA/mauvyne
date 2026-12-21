@@ -3,18 +3,21 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // In-memory stand-in for the parts of plugin-fs the adapter uses. Paths use '/'. Each call
 // waits a timer tick first, as a real plugin call waits on an IPC round trip, so overlapping
 // adapter calls interleave the way they can in the app. Paths match ignoring case but keep the
-// case they were created with, as on Windows and default macOS. `files` and `dirs` are keyed by
+// case they were created with, as on Windows and default macOS, unless a test sets
+// `caseSensitive`, as on Linux. `files` and `dirs` are keyed by
 // that stored path, so a test reading them directly also checks the case on disk.
 const fs = vi.hoisted(() => {
   const files = new Map<string, string>()
   const dirs = new Set<string>()
   const mtimes = new Map<string, number>()
+  const options = { caseSensitive: false }
   let clock = 0
   const parentOf = (p: string) => p.slice(0, p.lastIndexOf('/'))
   const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1)
   const isUnder = (p: string, root: string) => p === root || p.startsWith(root + '/')
   const ipc = () => new Promise((r) => setTimeout(r, 0))
-  const find = (p: string) => [...files.keys(), ...dirs].find((k) => k.toLowerCase() === p.toLowerCase())
+  const same = (a: string, b: string) => a === b || (!options.caseSensitive && a.toLowerCase() === b.toLowerCase())
+  const find = (p: string) => [...files.keys(), ...dirs].find((k) => same(k, p))
   const mustFind = (p: string) => {
     const stored = find(p)
     if (stored === undefined) throw new Error(`no such file or directory: ${p}`)
@@ -27,7 +30,8 @@ const fs = vi.hoisted(() => {
     files,
     dirs,
     mtimes,
-    reset() { files.clear(); dirs.clear(); mtimes.clear(); clock = 0 },
+    options,
+    reset() { files.clear(); dirs.clear(); mtimes.clear(); clock = 0; options.caseSensitive = false },
     async exists(p: string) { await ipc(); return find(p) !== undefined },
     async stat(p: string) {
       await ipc()
@@ -97,6 +101,7 @@ vi.mock('@tauri-apps/plugin-store', () => ({
 }))
 
 import { createTauriAdapter } from '../storage-tauri'
+import { createNotesStore } from '../notes'
 import type { Folder, Note } from '../storage'
 
 function folder(id: string, name: string): Folder {
@@ -107,11 +112,13 @@ function note(id: string, title: string, folderId: string | null, content = ''):
   return { id, title, content, folderId, updatedAt: 1 }
 }
 
-function notePathsOnDisk(): Record<string, string> {
-  return JSON.parse(fs.files.get('/vault/_lichra.json')!).notePaths
-}
+const noteFiles = () => [...fs.files.keys()].filter((p) => p.endsWith('.md'))
 
-beforeEach(() => fs.reset())
+beforeEach(async () => {
+  vi.restoreAllMocks()
+  fs.reset()
+  await fs.mkdir('/vault')
+})
 
 describe('in-memory filesystem', () => {
   beforeEach(() => fs.mkdir('/vault/Sub'))
@@ -153,8 +160,6 @@ describe('in-memory filesystem', () => {
 })
 
 describe('Tauri adapter file operations', () => {
-  const noteFiles = () => [...fs.files.keys()].filter((p) => p.endsWith('.md'))
-
   it('loads a saved note back into its folder after a restart', async () => {
     const adapter = await createTauriAdapter()
     await adapter.saveFolder(folder('f', 'Work'))
@@ -168,7 +173,6 @@ describe('Tauri adapter file operations', () => {
   })
 
   it('loads a file written by another tool under its file name', async () => {
-    await fs.mkdir('/vault')
     await fs.writeTextFile('/vault/External.md', 'plain text')
 
     const { notes } = await (await createTauriAdapter()).loadAll()
@@ -178,16 +182,13 @@ describe('Tauri adapter file operations', () => {
   })
 
   it("moves a renamed note's file and keeps other tools' frontmatter", async () => {
-    await fs.mkdir('/vault')
     await fs.writeTextFile('/vault/Old.md', '---\ntags:\n  - idea\n---\nbody')
     const adapter = await createTauriAdapter()
     const [loaded] = (await adapter.loadAll()).notes
-    await adapter.saveNote(loaded)
     await adapter.saveNote({ ...loaded, title: 'New' })
 
     expect(noteFiles()).toEqual(['/vault/New.md'])
-    expect(fs.files.get('/vault/New.md')).toContain('tags:\n  - idea\n')
-    expect(fs.files.get('/vault/New.md')).toMatch(/\nbody$/)
+    expect(fs.files.get('/vault/New.md')).toBe('---\ntags:\n  - idea\n---\nbody')
   })
 
   it('keeps a note whose rename changes only the case', async () => {
@@ -250,10 +251,9 @@ describe('Tauri adapter with overlapping calls', () => {
 
     expect(fs.files.get('/vault/New/Note.md')).toContain('v2')
     expect(fs.dirs.has('/vault/Old')).toBe(false)
-    expect(notePathsOnDisk().n).toBe('New/Note.md')
   })
 
-  it('keeps the index entry of a note saved while another folder is deleted', async () => {
+  it('keeps a note saved while another folder is deleted', async () => {
     const adapter = await createTauriAdapter()
     await adapter.saveFolder(folder('a', 'A'))
     await adapter.saveFolder(folder('b', 'B'))
@@ -263,19 +263,158 @@ describe('Tauri adapter with overlapping calls', () => {
       adapter.deleteFolder('a'),
     ])
 
-    expect(notePathsOnDisk().n).toBe('B/Note.md')
+    expect(noteFiles()).toEqual(['/vault/B/Note.md'])
   })
 })
 
-describe('Tauri adapter with a corrupt index', () => {
-  it('refuses to open the vault and leaves the index file and notes untouched', async () => {
-    await fs.mkdir('/vault/Sub')
-    fs.files.set('/vault/_lichra.json', '{ "folders": [')
-    fs.files.set('/vault/Sub/Note.md', '---\nid: n\ntitle: Note\n---\nbody')
+describe('Tauri adapter scan', () => {
+  it('loads the whole tree of a plain vault, empty folders included, and writes nothing', async () => {
+    await fs.mkdir('/vault/A/B')
+    await fs.mkdir('/vault/Empty')
+    await fs.writeTextFile('/vault/A/B/Deep.md', 'deep')
+    await fs.writeTextFile('/vault/A/photo.png', 'png')
+    const before = new Map(fs.files)
 
-    await expect(createTauriAdapter()).rejects.toThrow('_lichra.json')
+    const { notes, folders } = await (await createTauriAdapter()).loadAll()
 
-    expect(fs.files.get('/vault/_lichra.json')).toBe('{ "folders": [')
-    expect([...fs.files.keys()]).toEqual(['/vault/_lichra.json', '/vault/Sub/Note.md'])
+    const id = (name: string) => folders.find((f) => f.name === name)!.id
+    expect(folders.map((f) => f.name).sort()).toEqual(['A', 'B', 'Empty'])
+    expect(folders.find((f) => f.name === 'B')!.parentId).toBe(id('A'))
+    expect(notes.map((n) => [n.title, n.folderId])).toEqual([['Deep', id('B')]])
+    expect(fs.files).toEqual(before)
+  })
+
+  it('skips dot-folders, node_modules and hidden files', async () => {
+    for (const dir of ['.git', '.obsidian', 'node_modules', 'Notes']) {
+      await fs.mkdir(`/vault/${dir}`)
+      await fs.writeTextFile(`/vault/${dir}/x.md`, '')
+    }
+    await fs.writeTextFile('/vault/._x.md', '')
+
+    const { notes, folders } = await (await createTauriAdapter()).loadAll()
+
+    expect(folders.map((f) => f.name)).toEqual(['Notes'])
+    expect(notes).toHaveLength(1)
+  })
+
+  it('takes the title from the file name and the time from the file, not from frontmatter or an old index', async () => {
+    await fs.writeTextFile('/vault/_lichra.json', '{ broken')
+    await fs.writeTextFile('/vault/Real.md', '---\nid: x\ntitle: Fake\nupdatedAt: 7\n---\r\nbody\r\nmore')
+
+    const { notes } = await (await createTauriAdapter()).loadAll()
+
+    expect(notes[0]).toMatchObject({ title: 'Real', content: 'body\nmore', updatedAt: fs.mtimes.get('/vault/Real.md') })
+    expect(notes[0].id).not.toBe('x')
+  })
+})
+
+describe('Tauri adapter saves', () => {
+  async function loadOnly(path: string, raw: string) {
+    await fs.writeTextFile(path, raw)
+    const adapter = await createTauriAdapter()
+    return { adapter, loaded: (await adapter.loadAll()).notes[0] }
+  }
+
+  it('writes a new note as plain text, with no frontmatter', async () => {
+    const adapter = await createTauriAdapter()
+    await adapter.saveNote(note('n', 'Plain', null, 'text'))
+
+    expect([...fs.files]).toEqual([['/vault/Plain.md', 'text']])
+  })
+
+  it('keeps id, title and updatedAt written by another tool', async () => {
+    const block = '---\nid: x\ntitle: Fake\nupdatedAt: 7\n---\n'
+    const { adapter, loaded } = await loadOnly('/vault/N.md', `${block}old`)
+    await adapter.saveNote({ ...loaded, content: 'new' })
+
+    expect(fs.files.get('/vault/N.md')).toBe(`${block}new`)
+  })
+
+  it('does not duplicate frontmatter the user types into a note', async () => {
+    const { adapter, loaded } = await loadOnly('/vault/N.md', 'text')
+    for (const content of ['---\ntags: a\n---\ntext', '---\ntags: ab\n---\ntext', 'text again']) {
+      await adapter.saveNote({ ...loaded, content })
+      expect(fs.files.get('/vault/N.md')).toBe(content)
+    }
+  })
+
+  it.each(['writeTextFile', 'rename'] as const)('keeps the old text and leaves no temporary file when %s fails', async (step) => {
+    const { adapter, loaded } = await loadOnly('/vault/N.md', 'old')
+    vi.spyOn(fs, step).mockRejectedValueOnce(new Error('disk full'))
+
+    await expect(adapter.saveNote({ ...loaded, content: 'new' })).rejects.toThrow('disk full')
+    expect([...fs.files]).toEqual([['/vault/N.md', 'old']])
+  })
+
+  it('writes a note again when another tool removed its file', async () => {
+    const { adapter, loaded } = await loadOnly('/vault/N.md', 'old')
+    await fs.remove('/vault/N.md')
+    await adapter.saveNote({ ...loaded, content: 'new' })
+
+    expect(fs.files.get('/vault/N.md')).toBe('new')
+  })
+
+  it('refuses a note whose folder it does not know instead of saving it at the root', async () => {
+    const adapter = await createTauriAdapter()
+    await expect(adapter.saveNote(note('n', 'N', 'gone'))).rejects.toThrow('no longer in the vault')
+    expect(fs.files.size).toBe(0)
+  })
+})
+
+describe('Tauri adapter with names taken outside Lichra', () => {
+  it('refuses to rename a note onto another file, and to create one there', async () => {
+    const adapter = await createTauriAdapter()
+    await adapter.saveNote(note('n', 'Mine', null, 'mine'))
+    await fs.writeTextFile('/vault/theirs.md', 'theirs')
+
+    await expect(adapter.saveNote(note('n', 'Theirs', null, 'mine'))).rejects.toThrow('already exists on disk')
+    await expect(adapter.saveNote(note('m', 'Theirs', null, ''))).rejects.toThrow('already exists on disk')
+    expect([...fs.files]).toEqual([['/vault/Mine.md', 'mine'], ['/vault/theirs.md', 'theirs']])
+
+    await adapter.saveNote(note('n', 'Mine', null, 'edited'))
+    expect(fs.files.get('/vault/Mine.md')).toBe('edited')
+  })
+
+  it('refuses to rename or create a folder onto another directory', async () => {
+    const adapter = await createTauriAdapter()
+    await adapter.saveFolder(folder('f', 'Mine'))
+    await fs.mkdir('/vault/Theirs')
+
+    await expect(adapter.saveFolder(folder('f', 'Theirs'))).rejects.toThrow('already exists on disk')
+    await expect(adapter.saveFolder(folder('g', 'Theirs'))).rejects.toThrow('already exists on disk')
+    expect(fs.dirs.has('/vault/Mine')).toBe(true)
+  })
+
+  it('refuses a case-only rename only where the other case is a second file', async () => {
+    fs.options.caseSensitive = true
+    const adapter = await createTauriAdapter()
+    await adapter.saveNote(note('n', 'plan', null, 'mine'))
+    await fs.writeTextFile('/vault/Plan.md', 'theirs')
+
+    await expect(adapter.saveNote(note('n', 'Plan', null, 'mine'))).rejects.toThrow('already exists on disk')
+    expect(fs.files.get('/vault/Plan.md')).toBe('theirs')
+
+    await adapter.saveNote(note('n', 'PLAN', null, 'mine'))
+    expect(noteFiles().sort()).toEqual(['/vault/PLAN.md', '/vault/Plan.md'])
+  })
+})
+
+describe('notes store on the Tauri adapter', () => {
+  async function openVault() {
+    const store = createNotesStore(await createTauriAdapter())
+    await store.load()
+    return store
+  }
+
+  it('renames a loaded folder and a loaded note on disk', async () => {
+    await fs.mkdir('/vault/Work')
+    await fs.writeTextFile('/vault/Work/Plan.md', 'text')
+    const store = await openVault()
+
+    store.renameFolder(store.folders[0].id, 'Jobs')
+    store.renameNote(store.notes[0].id, 'Goals')
+
+    await vi.waitFor(() => expect([...fs.files]).toEqual([['/vault/Jobs/Goals.md', 'text']]))
+    expect(fs.dirs.has('/vault/Work')).toBe(false)
   })
 })

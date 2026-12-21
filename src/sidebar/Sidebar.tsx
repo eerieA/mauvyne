@@ -71,6 +71,13 @@ const Sidebar: Component<Props> = (props) => {
     if (id) navigateToNote(id)
   })
 
+  // The selected folder can be deleted, or removed again when storage refuses to create it.
+  // A note created in it would have no folder to be saved in.
+  createEffect(() => {
+    const id = selectedFolderId()
+    if (id !== null && !props.store.getFolderById(id)) setSelectedFolderId(null)
+  })
+
   function handleToggleFolder(folderId: string | null) {
     if (folderId === null) return
     setOpenFolderIds((prev) => {

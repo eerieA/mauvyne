@@ -7,7 +7,7 @@ A fast, local-first Markdown workspace. Write and link notes with immediate visu
 - **Split-pane editing**: Markdown editor on the left, live rendered preview on the right
 - **Wikilinks**: `[[Note Title]]` links resolve across all folders; missing links shown with a dashed underline
 - **Folder tree**: collapsible hierarchy in the sidebar
-- **Real `.md` files on disk** (desktop): notes stored as plain Markdown files with YAML frontmatter, mirroring your folder structure as real subdirectories
+- **Real `.md` files on disk** (desktop): notes stored as plain Markdown files, mirroring your folder structure as real subdirectories
 - **Mermaid diagrams**: fenced ` ```mermaid ` blocks render as SVG diagrams
 - **Title search**: real-time filter by note title in the sidebar; double-click a result to reveal it in the folder tree
 - **Auto-save**: debounced at 300ms after last keystroke
@@ -54,7 +54,7 @@ cargo tauri build
 | Browser | IndexedDB | Browser internal store |
 | Desktop (Tauri) | Filesystem | `<vault>/<folder/path>/<title>.md` |
 
-Notes are stored as plain Markdown files with YAML frontmatter. Folder structure is mirrored as real subdirectories. A `_lichra.json` file at the vault root tracks folder UUIDs and note paths across renames. This is the only non-Markdown file in the vault.
+Notes are stored as plain Markdown files. The file name is the note's title, and folders are real subdirectories. Lichra adds no files or metadata of its own, and keeps any YAML frontmatter already in a file, which the editor doesn't show. Hidden files, dot-folders and `node_modules` are skipped.
 
 ## Keyboard shortcuts
 

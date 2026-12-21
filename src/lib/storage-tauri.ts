@@ -1,21 +1,14 @@
-import { readTextFile, writeTextFile, remove, mkdir, readDir, exists } from '@tauri-apps/plugin-fs'
+import { readTextFile, writeTextFile, remove, mkdir, readDir, exists, rename, stat } from '@tauri-apps/plugin-fs'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { load as loadStore } from '@tauri-apps/plugin-store'
 import type { StorageAdapter, Note, Folder } from './storage'
-import { extraFrontmatterLines, parseFrontmatter, serializeFrontmatter } from './frontmatter'
+import { replaceBody, splitFrontmatter, toLf } from './frontmatter'
 import { createSerialQueue } from './serialQueue'
-import {
-  buildFolderChildMap,
-  buildFolderMap,
-  folderPath,
-  noteDiskPath,
-  rebaseNotePaths,
-  resolveFolderIdByPath,
-} from './vaultPaths'
+import { isSkippedFile, isSkippedFolder } from './titles'
+import { folderPath, notePath } from './vaultPaths'
 
 const STORE_FILE = 'lichra-prefs.json'
 const VAULT_KEY = 'vaultPath'
-const INDEX_FILE = '_lichra.json'
 
 // ── Vault path ─────────────────────────────────────────────────────────────
 
@@ -39,192 +32,151 @@ async function getOrPickVaultPath(): Promise<string> {
   return chosen
 }
 
-// ── Index (folders + note path registry) ──────────────────────────────────
+// ── Scan ───────────────────────────────────────────────────────────────────
+// Ids are new on every scan: they identify notes and folders in memory only.
 
-interface VaultIndex {
-  folders: Folder[]
-  // maps note id → relative path from vault root (tracks renames)
-  notePaths: Record<string, string>
-}
-
-async function readIndex(vault: string): Promise<VaultIndex> {
-  const path = `${vault}/${INDEX_FILE}`
-  if (!(await exists(path))) return { folders: [], notePaths: {} }
-  // Throw rather than fall back to an empty index: folders exist only in this file, so
-  // loading without it would move every note in a subfolder to the vault root on its
-  // next save, and the next index write would overwrite the file.
-  try {
-    return JSON.parse(await readTextFile(path)) as VaultIndex
-  } catch (e) {
-    const reason = e instanceof Error ? e.message : String(e)
-    throw new Error(`${INDEX_FILE} could not be read (${reason}). Lichra keeps its folder list only in this file, so it stopped instead of opening the vault without folders. Repair the file or restore it from a backup, then restart Lichra. Without the file, notes in subfolders would load at the vault root.`)
-  }
-}
-
-async function writeIndex(vault: string, index: VaultIndex): Promise<void> {
-  await writeTextFile(`${vault}/${INDEX_FILE}`, JSON.stringify(index, null, 2))
-}
-
-// ── Scan vault for .md files ───────────────────────────────────────────────
-
-async function scanNotes(vault: string, folders: Folder[]): Promise<Note[]> {
+async function scanDir(dir: string, folderId: string | null): Promise<{ notes: Note[]; folders: Folder[] }> {
   const notes: Note[] = []
-  const folderChildMap = buildFolderChildMap(folders)
-  await scanDir(vault, vault, folderChildMap, notes)
-  return notes
-}
-
-async function scanDir(
-  vault: string,
-  dir: string,
-  folderChildMap: Map<string, Map<string, Folder>>,
-  acc: Note[],
-): Promise<void> {
-  const entries = await readDir(dir)
-  for (const entry of entries) {
-    if (entry.name === INDEX_FILE) continue
-    const fullPath = `${dir}/${entry.name}`
-    if (entry.isDirectory) {
-      await scanDir(vault, fullPath, folderChildMap, acc)
-    } else if (entry.name.endsWith('.md')) {
-      const raw = await readTextFile(fullPath)
-      const { meta, body } = parseFrontmatter(raw)
-      const relDir = dir === vault ? null : dir.slice(vault.length + 1)
-      const folderId = relDir ? resolveFolderIdByPath(relDir, folderChildMap) : null
-      acc.push({
-        id: meta.id ?? crypto.randomUUID(),
-        title: meta.title ?? entry.name.replace(/\.md$/, ''),
-        content: body,
+  const folders: Folder[] = []
+  await Promise.all((await readDir(dir)).map(async ({ name, isDirectory }) => {
+    const path = `${dir}/${name}`
+    if (isDirectory) {
+      if (isSkippedFolder(name)) return
+      const folder: Folder = { id: crypto.randomUUID(), name, parentId: folderId }
+      const inside = await scanDir(path, folder.id)
+      folders.push(folder, ...inside.folders)
+      notes.push(...inside.notes)
+    } else if (name.endsWith('.md') && !isSkippedFile(name)) {
+      const [raw, info] = await Promise.all([readTextFile(path), stat(path)])
+      notes.push({
+        id: crypto.randomUUID(),
+        title: name.slice(0, -'.md'.length),
+        content: toLf(splitFrontmatter(raw).body),
         folderId,
-        updatedAt: meta.updatedAt ? parseInt(meta.updatedAt) : Date.now(),
+        updatedAt: info.mtime?.getTime() ?? 0,
       })
     }
+  }))
+  return { notes, folders }
+}
+
+// ── File operations ────────────────────────────────────────────────────────
+
+function parentOf(path: string): string {
+  return path.slice(0, path.lastIndexOf('/'))
+}
+
+function nameOf(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1)
+}
+
+// Writes to a temporary file, then renames it over `path`, so a crash leaves the old text or
+// the new text and never part of it. The name does not end in `.md`, so a leftover is not a note.
+async function replaceFile(path: string, text: string): Promise<void> {
+  const temporary = `${path}.lichra-tmp`
+  try {
+    await writeTextFile(temporary, text)
+    await rename(temporary, path)
+  } catch (e) {
+    await remove(temporary).catch(() => {})  // it may not exist, and the first error is the one to report
+    throw e
   }
 }
 
-// ── Merge vault from disk ──────────────────────────────────────────────────
-// Scans the vault for .md files and registers any note whose id is not yet
-// tracked in index.notePaths. Called on load so external edits are picked up.
-// Safe to call again later (e.g. from a file watcher).
+// Whether something other than `source` is at `target`. `source` is the path about to move there, if any.
+async function isOccupied(target: string, source: string | null): Promise<boolean> {
+  if (target === source || !(await exists(target))) return false
+  const key = (path: string) => path.normalize('NFC').toLowerCase()
+  if (source === null || key(target) !== key(source)) return true
+  // The names differ only in case. A filesystem that ignores case finds `source` itself at
+  // `target`; one that doesn't has two files, and then the directory lists the target's exact name.
+  return (await readDir(parentOf(target))).some((entry) => entry.name === nameOf(target))
+}
 
-export async function mergeVaultFromDisk(vault: string, index: VaultIndex): Promise<void> {
-  const scanned = await scanNotes(vault, index.folders)
-  let dirty = false
-  for (const note of scanned) {
-    if (!index.notePaths[note.id]) {
-      const folderMap = buildFolderMap(index.folders)
-      index.notePaths[note.id] = noteDiskPath(vault, note, folderMap).slice(vault.length + 1)
-      dirty = true
-    }
+async function refuseOccupied(target: string, source: string | null): Promise<void> {
+  if (await isOccupied(target, source)) {
+    throw new Error(`"${nameOf(target)}" already exists on disk. Choose another name, or restart Lichra to see it`)
   }
-  if (dirty) await writeIndex(vault, index)
 }
 
 // ── Adapter ────────────────────────────────────────────────────────────────
 
+// Where a note is on disk, which stays behind the store's copy until a rename succeeds.
+interface NoteOnDisk {
+  title: string
+  folderId: string | null
+  // The user typed a frontmatter block at the top of a note that had none. It is part of the
+  // text in the editor, so the next save must not also keep it as the file's own frontmatter.
+  frontmatterInBody: boolean
+}
+
 export async function createTauriAdapter(): Promise<StorageAdapter & { vaultPath: string }> {
   const vault = await getOrPickVaultPath()
-  await mkdir(vault, { recursive: true })
 
-  let index = await readIndex(vault)
-  await mergeVaultFromDisk(vault, index)
+  // The vault as last read or written. These are copies: the store changes the objects
+  // `loadAll` returns in place, and a rename is found by comparing the two.
+  let folders = new Map<string, Folder>()
+  let notes = new Map<string, NoteOnDisk>()
 
-  // Ensure all folder directories exist on disk
-  async function ensureFolderDirs(): Promise<void> {
-    const folderMap = buildFolderMap(index.folders)
-    for (const folder of index.folders) {
-      const dir = folderPath(vault, folder, folderMap)
-      await mkdir(dir, { recursive: true })
-    }
-  }
-  await ensureFolderDirs()
+  // `path` if it is on disk, else null, e.g. because another tool removed it.
+  const ifExists = async (path: string) => ((await exists(path)) ? path : null)
 
-  // Each operation reads `index`, awaits disk calls, then writes `index` back. The
+  // Each operation reads the maps above, awaits disk calls, then updates the maps. The
   // public adapter below runs them one at a time so they cannot interleave.
   const ops: StorageAdapter = {
     async loadAll() {
-      index = await readIndex(vault)
-      await mergeVaultFromDisk(vault, index)
-      const notes = await scanNotes(vault, index.folders)
-      return { notes, folders: index.folders }
+      const scanned = await scanDir(vault, null)
+      folders = new Map(scanned.folders.map((f) => [f.id, { ...f }]))
+      notes = new Map(scanned.notes.map(({ id, title, folderId }) => [id, { title, folderId, frontmatterInBody: false }]))
+      return scanned
     },
 
     async saveNote(note: Note) {
-      const path = noteDiskPath(vault, note, buildFolderMap(index.folders))
-      const dir = path.slice(0, path.lastIndexOf('/'))
-      await mkdir(dir, { recursive: true })
+      const known = notes.get(note.id)
+      const target = notePath(vault, note, folders)
+      const source = known ? await ifExists(notePath(vault, known, folders)) : null
+      await refuseOccupied(target, source)
 
-      // If the note was previously saved at a different path (rename), remove old file
-      const oldRelPath = index.notePaths[note.id]
-      const newRelPath = path.slice(vault.length + 1)
+      const raw = source === null ? '' : await readTextFile(source)
+      const parts = known?.frontmatterInBody ? { frontmatter: '', body: raw } : splitFrontmatter(raw)
+      const text = replaceBody(parts, note.content)
 
-      // Read the existing file (before a rename removes it) to keep other tools' frontmatter
-      const existingPath = `${vault}/${oldRelPath ?? newRelPath}`
-      const existingRaw = (await exists(existingPath)) ? await readTextFile(existingPath) : ''
+      // The text goes first, so a write that fails leaves the note as it was, name included
+      if (source === null) await mkdir(parentOf(target), { recursive: true })
+      if (source === null || text !== raw) await replaceFile(source ?? target, text)
+      if (source !== null && source !== target) await rename(source, target)
 
-      if (oldRelPath && oldRelPath !== newRelPath) {
-        const oldFull = `${vault}/${oldRelPath}`
-        if (await exists(oldFull)) await remove(oldFull)
-      }
-      index.notePaths[note.id] = newRelPath
-      await writeIndex(vault, index)
-
-      const meta = { id: note.id, title: note.title, updatedAt: String(note.updatedAt) }
-      const content = serializeFrontmatter(
-        meta,
-        note.content,
-        extraFrontmatterLines(existingRaw, Object.keys(meta)),
-      )
-      await writeTextFile(path, content)
+      notes.set(note.id, {
+        title: note.title,
+        folderId: note.folderId,
+        frontmatterInBody: parts.frontmatter === '' && splitFrontmatter(note.content).frontmatter !== '',
+      })
     },
 
     async deleteNote(id: string) {
-      const relPath = index.notePaths[id]
-      if (relPath) {
-        const full = `${vault}/${relPath}`
-        if (await exists(full)) await remove(full)
-        delete index.notePaths[id]
-        await writeIndex(vault, index)
-      }
+      const known = notes.get(id)
+      if (!known) return
+      const path = await ifExists(notePath(vault, known, folders))
+      if (path !== null) await remove(path)
+      notes.delete(id)
     },
 
     async saveFolder(folder: Folder) {
-      const existing = index.folders.find((f) => f.id === folder.id)
-      if (existing) {
-        // Rename: move directory on disk
-        const oldMap = buildFolderMap(index.folders)
-        const oldPath = folderPath(vault, existing, oldMap)
-        index.folders = index.folders.map((f) => (f.id === folder.id ? folder : f))
-        const newPath = folderPath(vault, folder, buildFolderMap(index.folders))
-        if (oldPath !== newPath && (await exists(oldPath))) {
-          await mkdir(newPath.slice(0, newPath.lastIndexOf('/')), { recursive: true })
-          // tauri-plugin-fs rename
-          const { rename } = await import('@tauri-apps/plugin-fs')
-          await rename(oldPath, newPath)
-        }
-        if (oldPath !== newPath) {
-          rebaseNotePaths(index.notePaths, oldPath.slice(vault.length + 1), newPath.slice(vault.length + 1))
-        }
-      } else {
-        index.folders.push(folder)
-        const dir = folderPath(vault, folder, buildFolderMap(index.folders))
-        await mkdir(dir, { recursive: true })
-      }
-      await writeIndex(vault, index)
+      const source = folders.has(folder.id) ? await ifExists(folderPath(vault, folder.id, folders)) : null
+      const renamed = new Map(folders).set(folder.id, { ...folder })
+      const target = folderPath(vault, folder.id, renamed)
+      await refuseOccupied(target, source)
+
+      if (source === null) await mkdir(target, { recursive: true })
+      else if (source !== target) await rename(source, target)
+      folders = renamed
     },
 
     async deleteFolder(id: string) {
-      const folder = index.folders.find((f) => f.id === id)
-      if (folder) {
-        const dir = folderPath(vault, folder, buildFolderMap(index.folders))
-        if (await exists(dir)) await remove(dir, { recursive: true })
-      }
-      index.folders = index.folders.filter((f) => f.id !== id)
-      // Clean up notePaths entries for notes that were in this folder
-      for (const [noteId, relPath] of Object.entries(index.notePaths)) {
-        if (!await exists(`${vault}/${relPath}`)) delete index.notePaths[noteId]
-      }
-      await writeIndex(vault, index)
+      if (!folders.has(id)) return
+      const path = await ifExists(folderPath(vault, id, folders))
+      if (path !== null) await remove(path, { recursive: true })
+      folders.delete(id)
     },
   }
 

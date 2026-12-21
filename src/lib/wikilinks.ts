@@ -205,27 +205,3 @@ export function planLinkUpdates(
   }
   return { updates, links }
 }
-
-// Earlier versions wrote `[[id]]` links. Rewrites each that names a note in `notes` to the title
-// form that finds that note, keeping any heading and alias. Links that name no note, and links
-// in code, are left alone, and text with no id links comes back unchanged.
-export function migrateIdLinks(
-  content: string,
-  notes: Note[],
-  index: LinkIndex,
-): { content: string; changed: number } {
-  const byId = new Map(notes.map((n) => [n.id, n]))
-  let out = ''
-  let last = 0
-  let changed = 0
-  for (const span of findWikilinks(content)) {
-    const link = parseWikilink(span.inner)
-    const note = link && !link.absolute && link.path.length === 0 ? byId.get(link.title) : undefined
-    if (!note) continue
-    const targetFrom = span.from + 2
-    out += content.slice(last, targetFrom) + index.targetFor(note)
-    last = targetFrom + targetEnd(span.inner)
-    changed++
-  }
-  return { content: out + content.slice(last), changed }
-}

@@ -1,7 +1,7 @@
 import { createSignal } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import type { Note, Folder, StorageAdapter } from './storage'
-import { linkIndex, migrateIdLinks, planLinkUpdates, type LinkIndex } from './wikilinks'
+import { linkIndex, planLinkUpdates, type LinkIndex } from './wikilinks'
 import { freeTitle, isSkippedFolder, nameProblem, sameTitle } from './titles'
 
 export type { Note, Folder }
@@ -65,13 +65,15 @@ export function createNotesStore(adapter: StorageAdapter) {
   const [storageError, setStorageError] = createSignal<string | null>(null)
 
   // Every adapter call except loadAll goes through here, so a failed write is reported
-  // instead of lost. The returned promise never rejects: callers need not await it.
-  function track(action: string, write: Promise<unknown>): Promise<void> {
+  // instead of lost. The returned promise never rejects, so callers need not await it: it
+  // resolves to whether the write succeeded.
+  function track(action: string, write: Promise<unknown>): Promise<boolean> {
     return write.then(
-      () => {},
+      () => true,
       (e) => {
         console.error(`${action}:`, e)
         setStorageError(`${action}: ${e instanceof Error ? e.message : String(e)}`)
+        return false
       },
     )
   }
@@ -174,11 +176,13 @@ export function createNotesStore(adapter: StorageAdapter) {
     return folders.find((f) => f.id === id)
   }
 
-  function scheduleSave(note: Note) {
-    clearTimeout(saveTimers.get(note.id))
-    saveTimers.set(note.id, setTimeout(() => {
-      saveTimers.delete(note.id)
-      track(`Could not save "${note.title}"`, adapter.saveNote(note))
+  // Saves the note as it is when the timer fires: a title from before a rename would undo it on disk.
+  function scheduleSave(id: string) {
+    clearTimeout(saveTimers.get(id))
+    saveTimers.set(id, setTimeout(() => {
+      saveTimers.delete(id)
+      const note = notes.find((n) => n.id === id)
+      if (note) track(`Could not save "${note.title}"`, adapter.saveNote({ ...note }))
     }, 300))
   }
 
@@ -196,11 +200,12 @@ export function createNotesStore(adapter: StorageAdapter) {
   }
 
   // Call after the change, with the index taken before it. Rewrites nothing until the user accepts.
-  function offerLinkUpdate(before: LinkIndex) {
+  // Returns the question it asked, or null if no link needs rewriting.
+  function offerLinkUpdate(before: LinkIndex): LinkPrompt | null {
     const after = currentLinks()
     const plan = planLinkUpdates(notes, before, after)
-    if (plan.links === 0) return
-    setLinkPrompt({
+    if (plan.links === 0) return null
+    const prompt: LinkPrompt = {
       links: plan.links,
       notes: plan.updates.length,
       accept() {
@@ -209,7 +214,14 @@ export function createNotesStore(adapter: StorageAdapter) {
         for (const { id, content } of planLinkUpdates(notes, before, after).updates) updateContent(id, content)
       },
       dismiss: () => setLinkPrompt(null),
-    })
+    }
+    setLinkPrompt(prompt)
+    return prompt
+  }
+
+  // Takes back a question about a rename that storage then refused.
+  function withdraw(prompt: LinkPrompt | null) {
+    if (prompt !== null && linkPrompt() === prompt) setLinkPrompt(null)
   }
 
   function createNote(folderId: string | null): Note {
@@ -224,7 +236,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     }
     setNotes(produce((ns) => ns.push(note)))
     addNoteToIndex(note)
-    track(`Could not create "${note.title}"`, adapter.saveNote(note))
+    track(`Could not create "${note.title}"`, adapter.saveNote({ ...note }))
     offerLinkUpdate(before)
     return note
   }
@@ -237,13 +249,18 @@ export function createNotesStore(adapter: StorageAdapter) {
     return nameProblem(name) ?? (taken ? 'A folder here already has this name' : null)
   }
 
-  // Returns undefined, changing nothing, when `folderNameProblem` finds one.
+  // Returns undefined, changing nothing, when `folderNameProblem` finds one. If storage refuses
+  // the folder it is removed again, because notes created in it could never be saved.
   function createFolder(name: string, parentId: string | null): Folder | undefined {
     if (folderNameProblem(parentId, name)) return undefined
     const folder: Folder = { id: crypto.randomUUID(), name, parentId }
     setFolders(produce((fs) => fs.push(folder)))
     addFolderToIndex(folder)
-    track(`Could not create folder "${folder.name}"`, adapter.saveFolder(folder))
+    track(`Could not create folder "${folder.name}"`, adapter.saveFolder({ ...folder })).then((saved) => {
+      if (saved) return
+      removeFolderFromIndex(folder)
+      setFolders((fs) => fs.filter((f) => f.id !== folder.id))
+    })
     return folder
   }
 
@@ -258,45 +275,65 @@ export function createNotesStore(adapter: StorageAdapter) {
       )
       const updated = notes.find((n) => n.id === id)!
       addNoteToIndex({ ...updated })
-      scheduleSave({ ...updated })
+      scheduleSave(id)
     })
   }
 
-  // Returns false, changing nothing, when `noteTitleProblem` finds one.
-  function renameNote(id: string, title: string): boolean {
-    const existing = notes.find((n) => n.id === id)
-    if (!existing || noteTitleProblem(id, title)) return false
-    const before = currentLinks()
+  function setNoteTitle(id: string, title: string) {
     withIndexRollback(() => {
-      removeNoteFromIndex({ ...existing })
+      removeNoteFromIndex({ ...getNoteById(id)! })
       setNotes(
         (n) => n.id === id,
         produce((n) => { n.title = title; n.updatedAt = Date.now() })
       )
-      const updated = notes.find((n) => n.id === id)!
-      addNoteToIndex({ ...updated })
-      track(`Could not rename note to "${title}"`, adapter.saveNote({ ...updated }))
+      addNoteToIndex({ ...notes.find((n) => n.id === id)! })
     })
-    offerLinkUpdate(before)
+  }
+
+  // Returns false, changing nothing, when `noteTitleProblem` finds one. If storage refuses the
+  // rename the old title comes back, because later edits would be refused with it.
+  function renameNote(id: string, title: string): boolean {
+    const existing = notes.find((n) => n.id === id)
+    if (!existing || noteTitleProblem(id, title)) return false
+    const before = currentLinks()
+    const oldTitle = existing.title
+    setNoteTitle(id, title)
+    const saving = track(`Could not rename note to "${title}"`, adapter.saveNote({ ...existing }))
+    const prompt = offerLinkUpdate(before)
+    saving.then((saved) => {
+      if (saved || getNoteById(id)?.title !== title) return
+      setNoteTitle(id, oldTitle)
+      withdraw(prompt)
+    })
     return true
   }
 
-  // Returns false, changing nothing, when `folderNameProblem` finds one.
-  function renameFolder(id: string, name: string): boolean {
-    const existing = folders.find((f) => f.id === id)
-    if (!existing || folderNameProblem(existing.parentId, name, id)) return false
-    const before = currentLinks()
+  function setFolderName(id: string, name: string) {
     withIndexRollback(() => {
-      removeFolderFromIndex({ ...existing })
+      removeFolderFromIndex({ ...getFolderById(id)! })
       setFolders(
         (f) => f.id === id,
         produce((f) => { f.name = name })
       )
-      const updated = folders.find((f) => f.id === id)!
-      addFolderToIndex({ ...updated })
-      track(`Could not rename folder to "${name}"`, adapter.saveFolder({ ...updated }))
+      addFolderToIndex({ ...getFolderById(id)! })
     })
-    offerLinkUpdate(before)
+  }
+
+  // Returns false, changing nothing, when `folderNameProblem` finds one. If storage refuses the
+  // rename the old name comes back.
+  function renameFolder(id: string, name: string): boolean {
+    const existing = folders.find((f) => f.id === id)
+    if (!existing || folderNameProblem(existing.parentId, name, id)) return false
+    const before = currentLinks()
+    const oldName = existing.name
+    setFolderName(id, name)
+    const saving = track(`Could not rename folder to "${name}"`, adapter.saveFolder({ ...existing }))
+    const prompt = offerLinkUpdate(before)
+    saving.then((saved) => {
+      if (saved || getFolderById(id)?.name !== name) return
+      setFolderName(id, oldName)
+      withdraw(prompt)
+    })
     return true
   }
 
@@ -337,19 +374,11 @@ export function createNotesStore(adapter: StorageAdapter) {
 
   async function load() {
     const { notes: loadedNotes, folders: loadedFolders } = await adapter.loadAll()
-    const index = linkIndex(loadedNotes, loadedFolders)
-    const migratedNotes = loadedNotes.map((n) => {
-      const { content, changed } = migrateIdLinks(n.content, loadedNotes, index)
-      if (changed === 0) return n
-      const updated = { ...n, content }
-      track(`Could not update links in "${n.title}"`, adapter.saveNote(updated))
-      return updated
-    })
-    setNotes(migratedNotes)
+    setNotes(loadedNotes)
     setFolders(loadedFolders)
     rebuildIndex()
-    if (migratedNotes.length > 0) {
-      const latest = [...migratedNotes].sort((a, b) => b.updatedAt - a.updatedAt)[0]
+    if (loadedNotes.length > 0) {
+      const latest = [...loadedNotes].sort((a, b) => b.updatedAt - a.updatedAt)[0]
       setCurrentId(latest.id)
     }
   }

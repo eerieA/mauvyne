@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import {
-  migrateIdLinks,
   planLinkUpdates,
   parseWikilink,
   findWikilinks,
@@ -16,39 +15,6 @@ function note(id: string, title: string, content = '', folderId: string | null =
 function folder(id: string, name: string, parentId: string | null = null): Folder {
   return { id, name, parentId }
 }
-
-// ── migrateIdLinks ─────────────────────────────────────────────────────────
-
-describe('migrateIdLinks', () => {
-  const folders = [folder('w', 'Work'), folder('a', 'Archive')]
-  const notes = [note('id-1', 'Plan', '', 'w'), note('id-2', 'Plan', '', 'a'), note('id-3', 'Solo', '', 'w')]
-  const migrate = (content: string) => migrateIdLinks(content, notes, linkIndex(notes, folders))
-
-  it('rewrites an id link to the bare title when that finds the note', () => {
-    expect(migrate('see [[id-3]]')).toEqual({ content: 'see [[Solo]]', changed: 1 })
-  })
-
-  it('rewrites to the folder path when the title is shared', () => {
-    expect(migrate('[[id-1]] and [[id-2]]').content).toBe('[[Work/Plan]] and [[Archive/Plan]]')
-  })
-
-  it('keeps a heading and an alias', () => {
-    expect(migrate('[[id-3#Goals|the goals]]').content).toBe('[[Solo#Goals|the goals]]')
-  })
-
-  it('leaves unknown ids and title links alone', () => {
-    expect(migrate('[[nope]] [[Solo]]')).toEqual({ content: '[[nope]] [[Solo]]', changed: 0 })
-  })
-
-  it('leaves links in code alone', () => {
-    expect(migrate('`[[id-3]]`').changed).toBe(0)
-  })
-
-  it('is idempotent', () => {
-    const once = migrate('[[id-1]]').content
-    expect(migrate(once).content).toBe(once)
-  })
-})
 
 // ── parseWikilink ──────────────────────────────────────────────────────────
 

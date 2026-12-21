@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { freeTitle, isSkippedFolder, nameProblem, sameTitle } from '../titles'
+import { freeTitle, isSkippedFile, isSkippedFolder, nameProblem, sameTitle } from '../titles'
 
 describe('sameTitle', () => {
   it('ignores case and surrounding spaces', () => {
@@ -42,16 +42,27 @@ describe('nameProblem', () => {
     expect(nameProblem(name)).toContain("can't end with")
   })
 
+  it('refuses a leading dot', () => {
+    expect(nameProblem('.NET tips')).toContain("can't start with a dot")
+  })
+
   it.each(['CON', 'nul', 'Aux', 'PRN', 'com1', 'LPT9', 'COM²', 'con.notes', 'nul .x'])('refuses the reserved name %j', (name) => {
     expect(nameProblem(name)).toContain('reserves')
   })
 
-  it.each(['Untitled 2', 'v1.2 notes', '.NET tips', 'Console', 'COM0', 'COM10', 'My CON', 'Café, 日本語 & (draft)', "it's 100%"])(
+  it.each(['Untitled 2', 'v1.2 notes', 'Console', 'COM0', 'COM10', 'My CON', 'Café, 日本語 & (draft)', "it's 100%"])(
     'accepts %j',
     (name) => {
       expect(nameProblem(name)).toBeNull()
     },
   )
+})
+
+describe('isSkippedFile', () => {
+  it('matches hidden files only', () => {
+    expect(isSkippedFile('._Note.md')).toBe(true)
+    expect(isSkippedFile('v1.2.md')).toBe(false)
+  })
 })
 
 describe('isSkippedFolder', () => {

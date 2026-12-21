@@ -29,6 +29,12 @@
 | 23 | Only the new-folder input refused a sibling folder's name, so the store let two sibling folders share one directory, and a path-qualified link could match both | `createFolder` and `renameFolder` refuse a sibling's name, compared ignoring case (`notes.ts`) |
 | 24 | Pure helpers lived in adapter modules, so their tests had to mock all three Tauri plugins, and `storage.ts` mixed the adapter interface with the IndexedDB adapter | Helpers moved to `frontmatter.ts` and `vaultPaths.ts`, and the IndexedDB adapter to `storage-indexeddb.ts` |
 | 25 | The Tauri adapter's file I/O had almost no tests | `storage-tauri-adapter.test.ts` runs the adapter against an in-memory filesystem that ignores case in paths and tracks modified times |
+| 26 | `_lichra.json` was the only record of folders, so losing it lost them all, and a file without a frontmatter `id` got a new id and an orphan index entry on each of three scans per launch | No index: one scan builds folders and notes from the directories and files, with ids kept in memory only (`storage-tauri.ts`) |
+| 27 | Titles that differ only in characters a file name can't hold shared one file | The title is the file name with nothing substituted, and invalid titles are refused (`titles.ts`, `vaultPaths.ts`) |
+| 28 | The scan entered `.git`, `.obsidian` and `node_modules` and loaded their `.md` files as notes | `isSkippedFolder` and `isSkippedFile` (`titles.ts`) |
+| 29 | A crash during a save could truncate the note, and a rename or a new note could overwrite a file another tool had created | Saves go through a temporary file and a rename, and a name already taken on disk is refused (`storage-tauri.ts`) |
+| 30 | A save still pending when its note was renamed used the old title, renaming the file back | `scheduleSave` reads the note when its timer fires (`notes.ts`) |
+| 31 | Deleting the selected folder left it selected, so the next new note belonged to a folder that no longer existed | The sidebar clears the selection when the folder is gone (`Sidebar.tsx`) |
 
 ## Open
 

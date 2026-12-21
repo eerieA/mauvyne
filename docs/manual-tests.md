@@ -22,7 +22,7 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 - Rename a note. Verify the sidebar title updates and the `.md` file on disk is renamed. Links to it are covered in section 15.
 - Rename a note to the title of another note in the same folder, in different case (e.g. `alpha` for `Alpha`). Verify the duplicate-title warning is shown, the input stays open, and Escape cancels without renaming.
 - Rename a note to the title of a note in another folder. Verify the rename goes through.
-- Rename a note to `a:b`, `C#`, `CON` and `Etc.` in turn. Verify each shows a warning saying why, pressing Enter keeps the input open, and the warning goes away once the title is valid.
+- Rename a note to `a:b`, `C#`, `CON`, `Etc.` and `.NET` in turn. Verify each shows a warning saying why, pressing Enter keeps the input open, and the warning goes away once the title is valid.
 - Rename a folder to `a/b`, then use **+ Folder** to create one named `.git`. Verify both are refused with a warning.
 
 ## 4. Editor basics
@@ -99,7 +99,7 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 ## 13. Storage errors
 
 - In the file manager, mark a note's `.md` file read-only, then edit that note in Lichra. Verify a banner at the bottom names the note and the error within about a second, and that Dismiss hides it. Clear the read-only flag afterwards.
-- Close Lichra, copy `_lichra.json` somewhere safe, then delete its last character so it is not valid JSON. Start Lichra. Verify it shows "Could not open the vault" naming `_lichra.json`, and that the file and the notes in subfolders are unchanged on disk. Put the copy back afterwards.
+- Close Lichra, rename the vault folder in the file manager, and start Lichra. Verify it shows "Could not open the vault" and creates no new folder. Restore the folder's name afterwards.
 
 ## 14. Vault-only file access
 
@@ -117,3 +117,15 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 - Start renaming a note, then a folder, type a different name and press Escape. Verify the old name stays. Press Enter on a valid name and verify it renames once.
 - Rename a note that nothing links to. Verify no prompt appears.
 - With `[[Untitled]]` in a note and an `Untitled` note in a subfolder, create a new note at the root. Verify the prompt appears, and **Update** rewrites the link to `[[Folder/Untitled]]`.
+
+## 16. Vault as plain files
+
+Use a scratch vault, and a text editor that shows line endings (e.g. VS Code).
+
+- Create a note and type in it. Verify the file holds exactly the text you typed, and that no `_lichra.json` or `.lichra-tmp` file is in the vault.
+- Close Lichra. In the file manager, rename one note, move another into a different folder, and create an empty folder. Start Lichra and verify all three show up.
+- Create `Tagged.md` in VS Code with CRLF line endings, starting with a frontmatter block that has `id`, `title`, `updatedAt` and `tags`. Restart Lichra and verify the note is titled `Tagged` and the editor shows only the text below the block. Edit the note and verify the block and the CRLF line endings are unchanged on disk.
+- With Lichra open, create `Taken.md` in the file manager, then rename a note to `taken` in Lichra. Verify the banner says the name already exists on disk, the old title comes back, and both files are unchanged. Then edit the note and verify the edit is saved.
+- Do the same with a folder: create one named `TakenFolder` outside Lichra, then try to rename a folder to it and to create a folder with that name. Verify both are refused and no extra folder stays in the sidebar.
+- Rename the note `alpha` to `Alpha`, then a folder the same way. Verify the new case on disk and that no text is lost.
+- Select a folder, delete it, then click **+ Note**. Verify the note is created at the vault root.

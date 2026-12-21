@@ -1,26 +1,29 @@
-export function parseFrontmatter(raw: string): { meta: Record<string, string>; body: string } {
-  const normalised = raw.replace(/\r\n/g, '\n')
-  const match = normalised.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/)
-  if (!match) return { meta: {}, body: raw }
-  const meta: Record<string, string> = {}
-  for (const line of match[1].split('\n')) {
-    const colon = line.indexOf(':')
-    if (colon === -1) continue
-    meta[line.slice(0, colon).trim()] = line.slice(colon + 1).trim()
-  }
-  return { meta, body: match[2] }
+// Lichra shows and edits only a note's body. A frontmatter block at the top of a file belongs
+// to the user and their other tools, so it is kept exactly as it is in the file.
+
+const FRONTMATTER = /^---\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/
+
+export interface FileParts {
+  frontmatter: string  // the whole block with its fences, or '' if there is none
+  body: string
 }
 
-// extraLines are written verbatim after meta (see extraFrontmatterLines)
-export function serializeFrontmatter(meta: Record<string, string>, body: string, extraLines: string[] = []): string {
-  const lines = [...Object.entries(meta).map(([k, v]) => `${k}: ${v}`), ...extraLines]
-  return `---\n${lines.join('\n')}\n---\n${body}`
+// `frontmatter + body` is always `raw`.
+export function splitFrontmatter(raw: string): FileParts {
+  const frontmatter = raw.match(FRONTMATTER)?.[0] ?? ''
+  return { frontmatter, body: raw.slice(frontmatter.length) }
 }
 
-// Frontmatter lines written by other tools (tags, aliases, ...), kept verbatim so that
-// multi-line YAML survives a save. Drops only the top-level lines for ownKeys.
-export function extraFrontmatterLines(raw: string, ownKeys: string[]): string[] {
-  const match = raw.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n?/)
-  if (!match) return []
-  return match[1].split('\n').filter((line) => !ownKeys.some((k) => line.startsWith(`${k}:`)))
+export function toLf(text: string): string {
+  return text.replace(/\r\n/g, '\n')
+}
+
+// The file text for `content` (which uses \n) in place of the body in `parts`. Keeps the
+// file's line ending style, and changes nothing if the body already says the same.
+export function replaceBody({ frontmatter, body }: FileParts, content: string): string {
+  if (toLf(body) === content) return frontmatter + body
+  const eol = (frontmatter + body).includes('\r\n') ? '\r\n' : '\n'
+  // A file can end right after the closing fence, and text there would break the fence
+  const separator = frontmatter !== '' && !frontmatter.endsWith('\n') ? eol : ''
+  return frontmatter + separator + content.replace(/\n/g, eol)
 }

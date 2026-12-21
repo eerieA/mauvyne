@@ -122,16 +122,6 @@ describe('createNotesStore save scheduling', () => {
     return { adapter, saved }
   }
 
-  it('rewrites id links to titles on load and saves only the notes it changed', async () => {
-    const linker = { ...note('a', 'A'), content: 'see [[b]] and [[gone]]' }
-    const { adapter, saved } = recordingAdapter([linker, note('b', 'B'), note('c', 'C')], [])
-    const store = createNotesStore(adapter)
-    await store.load()
-
-    expect(store.notes.find((n) => n.id === 'a')?.content).toBe('see [[B]] and [[gone]]')
-    expect(saved).toEqual(['a'])
-  })
-
   describe('link prompt', () => {
     const linked = (content: string, id = 'a') => ({ ...note(id, id.toUpperCase()), content })
 
@@ -289,9 +279,9 @@ describe('createNotesStore save scheduling', () => {
     expect(saved).toContain('a')
   })
 
-  function failingAdapter(notes: Note[]): StorageAdapter {
+  function failingAdapter(notes: Note[], folders: Folder[] = []): StorageAdapter {
     const fail = async () => { throw new Error('disk full') }
-    return { loadAll: async () => ({ notes, folders: [] }), saveNote: fail, deleteNote: fail, saveFolder: fail, deleteFolder: fail }
+    return { loadAll: async () => ({ notes, folders }), saveNote: fail, deleteNote: fail, saveFolder: fail, deleteFolder: fail }
   }
 
   it('reports a failed scheduled save with the note title', async () => {
@@ -316,6 +306,51 @@ describe('createNotesStore save scheduling', () => {
 
     await store.deleteNote('a')
     expect(store.storageError()).toBe('Could not delete "Alpha": disk full')
+  })
+
+  it('puts the old name back and withdraws the link question when storage refuses a rename', async () => {
+    const linker = { ...note('a', 'A'), content: '[[Target]] [[Work/Plan]]' }
+    const notes = [linker, note('t', 'Target'), note('p', 'Plan', 'f')]
+    const store = createNotesStore(failingAdapter(notes, [folder('f', 'Work')]))
+    await store.load()
+
+    store.renameNote('t', 'Renamed')
+    expect(store.linkPrompt()).not.toBeNull()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(store.getNotesInFolder(null).map((n) => n.title)).toEqual(['A', 'Target'])
+    expect(store.linkPrompt()).toBeNull()
+    expect(store.storageError()).toBe('Could not rename note to "Renamed": disk full')
+
+    store.renameFolder('f', 'Jobs')
+    expect(store.linkPrompt()).not.toBeNull()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(store.getChildFolders(null).map((f) => f.name)).toEqual(['Work'])
+    expect(store.linkPrompt()).toBeNull()
+  })
+
+  it('removes a folder that storage refuses to create', async () => {
+    const store = createNotesStore(failingAdapter([]))
+    await store.load()
+
+    store.createFolder('Docs', null)
+    await new Promise((r) => setTimeout(r, 0))
+    expect(store.folders).toHaveLength(0)
+    expect(store.getChildFolders(null)).toHaveLength(0)
+  })
+
+  it('saves an edit made just before a rename under the new title', async () => {
+    vi.useFakeTimers()
+    const titles: string[] = []
+    const { adapter } = recordingAdapter([note('a', 'Alpha')], [])
+    const store = createNotesStore({ ...adapter, saveNote: async (n) => { titles.push(n.title) } })
+    await store.load()
+
+    store.updateContent('a', 'edit')
+    store.renameNote('a', 'Beta')
+    vi.advanceTimersByTime(300)
+    vi.useRealTimers()
+
+    expect(titles).toEqual(['Beta', 'Beta'])
   })
 
   it('clears the reported error when dismissed', async () => {
