@@ -5,20 +5,6 @@ import { sameTitle, titleKey } from './titles'
 
 const WIKILINK_RE = /\[\[([^\]]+)\]\]/g
 
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-}
-
-export function processWikilinks(html: string, notes: Note[]): string {
-  const idIndex = new Map(notes.map((n) => [n.id, n]))
-  return html.replace(WIKILINK_RE, (_, id: string) => {
-    const note = idIndex.get(id.trim())
-    if (!note) return `<a class="wikilink wikilink--missing" data-note="${id.trim()}">${id.trim()}</a>`
-    // The title comes from the store, not from markdown-it output, so it isn't escaped yet
-    return `<a class="wikilink" data-note="${note.id}">${escapeHtml(note.title)}</a>`
-  })
-}
-
 // Rewrites [[Title]] links to [[id]] on every load, including externally-edited notes.
 // Safe to call repeatedly — UUID tokens are left untouched.
 export function normaliseWikilinks(content: string, titleIndex: Map<string, Note>): string {
@@ -82,7 +68,17 @@ function formatTarget(link: Pick<WikilinkParts, 'absolute' | 'path' | 'title'>):
 
 // Markdown code shows `[[...]]` literally, so links inside it are not links.
 const CODE_NODES = new Set(['InlineCode', 'FencedCode', 'CodeBlock'])
-const LINK_RE = /\[\[([^[\]\n]+)\]\]/g
+// A link stays on one line and holds no brackets.
+const LINK_PATTERN = String.raw`\[\[([^[\]\n]+)\]\]`
+const LINK_RE = new RegExp(LINK_PATTERN, 'g')
+const LINK_AT_RE = new RegExp(LINK_PATTERN, 'y')
+
+// The link that starts exactly at `pos`, for a parser walking the text: its inner text and where it ends.
+export function wikilinkAt(text: string, pos: number): { inner: string; to: number } | null {
+  LINK_AT_RE.lastIndex = pos
+  const m = LINK_AT_RE.exec(text)
+  return m ? { inner: m[1], to: pos + m[0].length } : null
+}
 
 export interface WikilinkSpan {
   from: number // at the opening brackets

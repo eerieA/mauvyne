@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import {
-  processWikilinks,
   normaliseWikilinks,
   parseWikilink,
   findWikilinks,
@@ -16,40 +15,6 @@ function note(id: string, title: string, content = '', folderId: string | null =
 function folder(id: string, name: string, parentId: string | null = null): Folder {
   return { id, name, parentId }
 }
-
-// ── processWikilinks ───────────────────────────────────────────────────────
-
-describe('processWikilinks', () => {
-  it('renders a resolved wikilink with the note title as display text', () => {
-    const notes = [note('abc-123', 'My Note')]
-    const html = '<p>[[abc-123]]</p>'
-    const result = processWikilinks(html, notes)
-    expect(result).toContain('class="wikilink"')
-    expect(result).toContain('data-note="abc-123"')
-    expect(result).toContain('>My Note<')
-  })
-
-  it('renders an unresolved wikilink as missing', () => {
-    const html = '<p>[[unknown-id]]</p>'
-    const result = processWikilinks(html, [])
-    expect(result).toContain('wikilink--missing')
-    expect(result).toContain('data-note="unknown-id"')
-  })
-
-  it('handles two notes with the same title without ambiguity', () => {
-    const n1 = note('id-1', 'Duplicate')
-    const n2 = note('id-2', 'Duplicate')
-    const html = '<p>[[id-1]] [[id-2]]</p>'
-    const result = processWikilinks(html, [n1, n2])
-    expect(result).toContain('data-note="id-1"')
-    expect(result).toContain('data-note="id-2"')
-  })
-
-  it('leaves non-wikilink content untouched', () => {
-    const html = '<p>Hello world</p>'
-    expect(processWikilinks(html, [])).toBe(html)
-  })
-})
 
 // ── normaliseWikilinks ─────────────────────────────────────────────────────
 
@@ -95,15 +60,6 @@ describe('normaliseWikilinks', () => {
     const once = normaliseWikilinks('[[My Note]]', titleIndex)
     const twice = normaliseWikilinks(once, titleIndex)
     expect(twice).toBe(once)
-  })
-})
-
-describe('processWikilinks escaping', () => {
-  it('escapes HTML in the note title', () => {
-    const notes = [note('id-1', '<b>x</b> & "y"')]
-    const result = processWikilinks('<p>[[id-1]]</p>', notes)
-    expect(result).toContain('>&lt;b&gt;x&lt;/b&gt; &amp; &quot;y&quot;<')
-    expect(result).not.toContain('<b>')
   })
 })
 

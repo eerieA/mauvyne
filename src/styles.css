@@ -554,6 +554,18 @@ body {
   border-bottom-color: #888;
 }
 
+/* Several notes match, so the link opens none of them */
+.wikilink--ambiguous {
+  color: #d8b45a;
+  border-bottom: 1px dotted #b8943a;
+  cursor: help;
+}
+
+.wikilink--ambiguous:hover {
+  color: #e8c86a;
+  border-bottom-color: #d8b45a;
+}
+
 /* ── Mermaid ── */
 
 .mermaid-diagram {

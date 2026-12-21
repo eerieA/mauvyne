@@ -1,4 +1,4 @@
-import { createResource, createSignal, createEffect, Show } from 'solid-js'
+import { createResource, createSignal, createEffect, createMemo, Show } from 'solid-js'
 import pinIcon from './assets/icons/pin.svg'
 import Editor from './editor/Editor'
 import TabStrip from './editor/TabStrip'
@@ -7,8 +7,9 @@ import Sidebar from './sidebar/Sidebar'
 import { renderer } from './lib/markdown'
 import { createNotesStore } from './lib/notes'
 import { folderChain } from './lib/folderPaths'
+import { linkIndex } from './lib/wikilinks'
 import { createIndexedDBAdapter } from './lib/storage'
-import type { Note } from './lib/storage'
+import type { Folder, Note } from './lib/storage'
 
 const DEBOUNCE_MS = 75
 const LARGE_NOTE_THRESHOLD = 50_000
@@ -73,16 +74,20 @@ function Workspace(props: { store: ReturnType<typeof createNotesStore> }) {
     .map((id) => (store.notes as Note[]).find((n) => n.id === id))
     .filter((n): n is Note => n !== undefined)
 
+  // Reads only titles and folder paths, so typing doesn't rebuild it but a rename or a new note does
+  const links = createMemo(() => linkIndex(store.notes as Note[], store.folders as Folder[]))
+
   function scheduleRender(content: string) {
     clearTimeout(debounceTimer)
     const delay = content.length > LARGE_NOTE_THRESHOLD ? 300 : DEBOUNCE_MS
     debounceTimer = setTimeout(() => {
-      setHtml(renderer.render(content, store.notes as Note[]))
+      setHtml(renderer.render(content, links()))
     }, delay)
   }
 
   createEffect(() => {
     const note = store.currentNote()
+    links() // a rename or a new note can change which note a link finds
     scheduleRender(note?.content ?? '')
   })
 
