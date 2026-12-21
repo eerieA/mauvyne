@@ -6,18 +6,6 @@ Worklist from a code review of storage, saves and the Tauri adapter. When an ite
 
 These do not depend on `PLAN.md` Phase 4 and stay relevant after it. Finish them before starting Phase 3.
 
-### Corrupt `_lichra.json` is read as an empty index
-**File:** `src/lib/storage-tauri.ts`
-
-`readIndex` catches a parse error and returns an empty index. Then:
-- `scanDir` resolves subdirectories to folders only through `index.folders`, so every note in a subfolder loads with `folderId: null`.
-- Saving one of those notes computes a path at the vault root, and the rename branch of `saveNote` deletes the original file in the subfolder. The note moves to the root without warning.
-- The next `writeIndex` overwrites the corrupt file with the empty index, losing the folder ids for good.
-
-Phase 4 deletes `_lichra.json` and removes this code path. Until then:
-
-**Fix:** let `readIndex` throw on a parse error so loading stops with an error instead of rewriting the vault.
-
 ### `fs:scope` allows the whole disk
 **File:** `src-tauri/capabilities/default.json`
 
@@ -35,6 +23,13 @@ Phase 4 in `PLAN.md` removes the code behind these. Fixing them earlier would be
 `scanDir` falls back to `crypto.randomUUID()` when frontmatter has no `id`, and each launch scans the vault three times (`mergeVaultFromDisk` in `createTauriAdapter`, again in `loadAll`, then `scanNotes`). An external file gets a fresh id per scan, so `_lichra.json` gains orphan `notePaths` entries on every launch, and wikilinks to that note break across reloads until Lichra saves it once.
 
 **Resolved by:** Phase 4 "Ids in memory only" and "Remove `_lichra.json`".
+
+### Deleting `_lichra.json` loses every folder
+**File:** `src/lib/storage-tauri.ts`
+
+Folders exist only in `_lichra.json`, so a user who deletes a corrupt index to get past the load error gets a vault with no folders: notes in subfolders load at the vault root, and saving one writes a second copy at the root (or overwrites a root note with the same title). The folders could be rebuilt from the vault's directories, since every Lichra folder is one and note ids live in frontmatter.
+
+**Resolved by:** Phase 4 "Remove `_lichra.json`", where folders are directories. Check during Phase 4 that a vault with only folders and `.md` files loads with its full folder tree.
 
 ### Titles that differ only in illegal file-name characters share one file
 **Files:** `src/lib/storage-tauri.ts`, `src/lib/titles.ts`

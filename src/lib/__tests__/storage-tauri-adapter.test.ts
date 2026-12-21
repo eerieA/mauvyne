@@ -103,3 +103,16 @@ describe('Tauri adapter with overlapping calls', () => {
     expect(notePathsOnDisk().n).toBe('B/Note.md')
   })
 })
+
+describe('Tauri adapter with a corrupt index', () => {
+  it('refuses to open the vault and leaves the index file and notes untouched', async () => {
+    await fs.mkdir('/vault/Sub')
+    fs.files.set('/vault/_lichra.json', '{ "folders": [')
+    fs.files.set('/vault/Sub/Note.md', '---\nid: n\ntitle: Note\n---\nbody')
+
+    await expect(createTauriAdapter()).rejects.toThrow('_lichra.json')
+
+    expect(fs.files.get('/vault/_lichra.json')).toBe('{ "folders": [')
+    expect([...fs.files.keys()]).toEqual(['/vault/_lichra.json', '/vault/Sub/Note.md'])
+  })
+})

@@ -95,3 +95,4 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 ## 13. Storage errors
 
 - In the file manager, mark a note's `.md` file read-only, then edit that note in Lichra. Verify a banner at the bottom names the note and the error within about a second, and that Dismiss hides it. Clear the read-only flag afterwards.
+- Close Lichra, copy `_lichra.json` somewhere safe, then delete its last character so it is not valid JSON. Start Lichra. Verify it shows "Could not open the vault" naming `_lichra.json`, and that the file and the notes in subfolders are unchanged on disk. Put the copy back afterwards.

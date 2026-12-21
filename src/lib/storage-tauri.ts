@@ -108,11 +108,14 @@ export function rebaseNotePaths(notePaths: Record<string, string>, oldRel: strin
 async function readIndex(vault: string): Promise<VaultIndex> {
   const path = `${vault}/${INDEX_FILE}`
   if (!(await exists(path))) return { folders: [], notePaths: {} }
+  // Throw rather than fall back to an empty index: folders exist only in this file, so
+  // loading without it would move every note in a subfolder to the vault root on its
+  // next save, and the next index write would overwrite the file.
   try {
-    const raw = await readTextFile(path)
-    return JSON.parse(raw) as VaultIndex
-  } catch {
-    return { folders: [], notePaths: {} }
+    return JSON.parse(await readTextFile(path)) as VaultIndex
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e)
+    throw new Error(`${INDEX_FILE} could not be read (${reason}). Lichra keeps its folder list only in this file, so it stopped instead of opening the vault without folders. Repair the file or restore it from a backup, then restart Lichra. Without the file, notes in subfolders would load at the vault root.`)
   }
 }
 
