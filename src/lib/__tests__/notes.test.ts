@@ -181,6 +181,27 @@ describe('createNotesStore save scheduling', () => {
       store.linkPrompt()!.accept()
       expect(store.notes.find((n) => n.id === 'a')?.content).toBe('[[F/Untitled]]')
     })
+
+    it('asks after a folder rename, and rewrites path links on accept', async () => {
+      const folders = [folder('f', 'Work')]
+      const { adapter } = recordingAdapter([linked('[[Work/Plan]] and [[Other]]'), note('p', 'Plan', 'f'), note('p2', 'Plan')], folders)
+      const store = createNotesStore(adapter)
+      await store.load()
+
+      expect(store.renameFolder('f', 'Jobs')).toBe(true)
+      expect(store.linkPrompt()).toMatchObject({ links: 1, notes: 1 })
+      store.linkPrompt()!.accept()
+      expect(store.notes.find((n) => n.id === 'a')?.content).toBe('[[Jobs/Plan]] and [[Other]]')
+    })
+
+    it('does not ask after a folder rename that affects no link', async () => {
+      const { adapter } = recordingAdapter([linked('[[Plan]]'), note('p', 'Plan', 'f')], [folder('f', 'Work')])
+      const store = createNotesStore(adapter)
+      await store.load()
+
+      store.renameFolder('f', 'Jobs')
+      expect(store.linkPrompt()).toBeNull()
+    })
   })
 
   it('gives a new note a title no sibling has', async () => {

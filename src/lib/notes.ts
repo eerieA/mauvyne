@@ -279,6 +279,7 @@ export function createNotesStore(adapter: StorageAdapter) {
   function renameFolder(id: string, name: string): boolean {
     const existing = folders.find((f) => f.id === id)
     if (!existing || isFolderNameTaken(existing.parentId, name, id)) return false
+    const before = currentLinks()
     withIndexRollback(() => {
       removeFolderFromIndex({ ...existing })
       setFolders(
@@ -289,6 +290,7 @@ export function createNotesStore(adapter: StorageAdapter) {
       addFolderToIndex({ ...updated })
       track(`Could not rename folder to "${name}"`, adapter.saveFolder({ ...updated }))
     })
+    offerLinkUpdate(before)
     return true
   }
 

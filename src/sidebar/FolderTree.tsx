@@ -61,6 +61,27 @@ const FolderNode: Component<NodeProps> = (props) => {
 
   const [contextMenu, setContextMenu] = createSignal<ContextMenuState | null>(null)
   const [deletePending, setDeletePending] = createSignal(false)
+  const [editing, setEditing] = createSignal(false)
+  const [draft, setDraft] = createSignal('')
+
+  const isDuplicateName = createMemo(() => {
+    const d = draft().trim()
+    if (d === '' || props.folderId === null) return false
+    const parentId = props.store.getFolderById(props.folderId)?.parentId ?? null
+    return props.store.isFolderNameTaken(parentId, d, props.folderId)
+  })
+
+  function startRename() {
+    setDraft(props.label)
+    setEditing(true)
+  }
+
+  function commitRename() {
+    if (!editing()) return  // Escape or Enter already ended editing; the blur from unmounting must not commit
+    const name = draft().trim()
+    if (name && name !== props.label && !props.store.renameFolder(props.folderId!, name)) return  // keep input open, warning is shown
+    setEditing(false)
+  }
 
   function openContextMenu(e: MouseEvent) {
     e.preventDefault()
@@ -91,10 +112,30 @@ const FolderNode: Component<NodeProps> = (props) => {
           props.onSelectFolder(props.folderId)
           props.onToggleFolder(props.folderId)
         }}
+        onDblClick={props.folderId !== null ? startRename : undefined}
         onContextMenu={props.folderId !== null ? openContextMenu : undefined}
       >
         <span class="folder-caret">{isOpen() ? '▾' : '▸'}</span>
-        <span class="folder-name">{props.label}</span>
+        <Show when={editing()} fallback={<span class="folder-name">{props.label}</span>}>
+          <div style={{ display: 'flex', 'flex-direction': 'column', flex: '1', 'min-width': '0' }}>
+            <input
+              class="note-rename-input"
+              value={draft()}
+              onClick={(e) => e.stopPropagation()}
+              onDblClick={(e) => e.stopPropagation()}
+              onInput={(e) => setDraft(e.currentTarget.value)}
+              onBlur={commitRename}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') commitRename()
+                if (e.key === 'Escape') setEditing(false)
+              }}
+              ref={(el) => setTimeout(() => el.focus(), 0)}
+            />
+            <Show when={isDuplicateName()}>
+              <span class="note-rename-warning">A folder here already has this name</span>
+            </Show>
+          </div>
+        </Show>
       </div>
 
       <Show when={contextMenu()}>
@@ -106,6 +147,8 @@ const FolderNode: Component<NodeProps> = (props) => {
               style={{ left: `${menu().x}px`, top: `${menu().y}px` }}
               onKeyDown={(e) => { if (e.key === 'Escape') closeContextMenu() }}
             >
+              <button class="context-menu-item" onClick={() => { closeContextMenu(); startRename() }}>Rename</button>
+              <div class="context-menu-separator" />
               <button
                 class={`context-menu-item${deletePending() ? ' danger' : ''}`}
                 onClick={handleDelete}
@@ -178,6 +221,7 @@ const NoteItem: Component<NoteItemProps> = (props) => {
   }
 
   function commitRename() {
+    if (!editing()) return  // Escape or Enter already ended editing; the blur from unmounting must not commit
     const t = draft().trim()
     if (t && t !== props.note.title && !props.store.renameNote(props.note.id, t)) return  // keep input open, warning is shown
     setEditing(false)
