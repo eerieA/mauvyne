@@ -4,14 +4,7 @@ Worklist from a code review of storage, saves and the Tauri adapter. When an ite
 
 ## Fix now
 
-These do not depend on `PLAN.md` Phase 4 and stay relevant after it. Finish them before starting Phase 3: its link-rewriting renames and `[[uuid]]` migration save many notes at once and need the write queue and error surfacing, and its new rename flow should build on a rename that already refuses same-folder title collisions. Do the write queue before error surfacing.
-
-### Notes with the same title in one folder share one file
-**Files:** `src/lib/storage-tauri.ts`, `src/lib/notes.ts`
-
-`noteDiskPath` builds the path from the title alone. `createNote` saves immediately as `Untitled`, so a second new note in the same folder overwrites `Untitled.md` before the first is renamed. Both `notePaths` entries then point at one file, and deleting either note deletes the other's content. Renaming a note to a sibling's title does the same. The duplicate-title warning planned in Phase 4 only covers renames made in the GUI, so `createNote` needs its own guard.
-
-**Fix:** `createNote` picks a title that is free in the target folder (`Untitled`, `Untitled 2`, ...). Renames that would collide are refused until the Phase 4 warning replaces the refusal.
+These do not depend on `PLAN.md` Phase 4 and stay relevant after it. Finish them before starting Phase 3: its link-rewriting renames and `[[uuid]]` migration save many notes at once and need the write queue and error surfacing. Do the write queue before error surfacing.
 
 ### Tauri adapter writes can interleave
 **File:** `src/lib/storage-tauri.ts`
@@ -59,6 +52,13 @@ Phase 4 in `PLAN.md` removes the code behind these. Fixing them earlier would be
 `scanDir` falls back to `crypto.randomUUID()` when frontmatter has no `id`, and each launch scans the vault three times (`mergeVaultFromDisk` in `createTauriAdapter`, again in `loadAll`, then `scanNotes`). An external file gets a fresh id per scan, so `_lichra.json` gains orphan `notePaths` entries on every launch, and wikilinks to that note break across reloads until Lichra saves it once.
 
 **Resolved by:** Phase 4 "Ids in memory only" and "Remove `_lichra.json`".
+
+### Titles that differ only in illegal file-name characters share one file
+**Files:** `src/lib/storage-tauri.ts`, `src/lib/titles.ts`
+
+`sameTitle` compares titles ignoring case only, but `sanitizeFilename` replaces characters a file name cannot hold with `_`. So `a:b` and `a_b` in one folder both pass the same-folder check and both save to `a_b.md`, with the shared-file consequences that same-title collisions had.
+
+**Resolved by:** Phase 4 "Title validation in the GUI", which replaces the silent `_` substitution with a warning.
 
 ### `scanDir` walks hidden directories
 **File:** `src/lib/storage-tauri.ts`

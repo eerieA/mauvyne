@@ -8,6 +8,7 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 - Create a folder at the vault root, then create a note inside it.
 - Create a deeply nested folder structure (e.g. `folder1/folder2/folder3/folder4/folder5`) and create a note at the deepest level.
 - Verify that `.md` files appear on disk at the expected paths.
+- Create two notes in one folder without renaming them. Verify they are titled `Untitled` and `Untitled 2` and are two separate files on disk.
 
 ## 2. Note and folder deletion
 
@@ -19,7 +20,8 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 ## 3. Note rename
 
 - Rename a note. Verify the sidebar title updates, the `.md` file on disk is renamed, and any wikilinks pointing to it still resolve (they store UUID, so they should be unaffected).
-- Rename a note to a title that already exists. Verify the duplicate-title warning is shown.
+- Rename a note to the title of another note in the same folder, in different case (e.g. `alpha` for `Alpha`). Verify the duplicate-title warning is shown, the input stays open, and Escape cancels without renaming.
+- Rename a note to the title of a note in another folder. Verify the rename goes through.
 
 ## 4. Editor basics
 

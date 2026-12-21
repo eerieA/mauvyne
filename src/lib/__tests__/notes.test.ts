@@ -122,6 +122,35 @@ describe('createNotesStore save scheduling', () => {
     return { adapter, saved }
   }
 
+  it('gives a new note a title no sibling has', async () => {
+    const { adapter } = recordingAdapter([note('a', 'Untitled', 'f')], [folder('f', 'F')])
+    const store = createNotesStore(adapter)
+    await store.load()
+
+    expect(store.createNote('f').title).toBe('Untitled 2')
+    expect(store.createNote('f').title).toBe('Untitled 3')
+    expect(store.createNote(null).title).toBe('Untitled')
+  })
+
+  it('refuses a rename to a sibling title, ignoring case', async () => {
+    const { adapter, saved } = recordingAdapter([note('a', 'Alpha'), note('b', 'Beta')], [])
+    const store = createNotesStore(adapter)
+    await store.load()
+
+    expect(store.renameNote('b', 'alpha')).toBe(false)
+    expect(store.notes.find((n) => n.id === 'b')!.title).toBe('Beta')
+    expect(saved).not.toContain('b')
+  })
+
+  it('allows a rename to a title used in another folder, or a case-only rename', async () => {
+    const { adapter } = recordingAdapter([note('a', 'Alpha'), note('b', 'Beta', 'f')], [folder('f', 'F')])
+    const store = createNotesStore(adapter)
+    await store.load()
+
+    expect(store.renameNote('b', 'Alpha')).toBe(true)
+    expect(store.renameNote('a', 'ALPHA')).toBe(true)
+  })
+
   it('drops the pending save of a deleted note', async () => {
     vi.useFakeTimers()
     const { adapter, saved } = recordingAdapter([note('a', 'A')], [])

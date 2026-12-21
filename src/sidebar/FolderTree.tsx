@@ -168,11 +168,8 @@ const NoteItem: Component<NoteItemProps> = (props) => {
   const isActive = () => props.store.currentId() === props.note.id
 
   const isDuplicateTitle = createMemo(() => {
-    const d = draft().trim().toLowerCase()
-    if (!d || d === props.note.title.toLowerCase()) return false
-    return props.store.notes.some(
-      (n) => n.id !== props.note.id && n.title.toLowerCase() === d
-    )
+    const d = draft().trim()
+    return d !== '' && props.store.isTitleTaken(props.note.folderId, d, props.note.id)
   })
 
   function startRename() {
@@ -182,7 +179,7 @@ const NoteItem: Component<NoteItemProps> = (props) => {
 
   function commitRename() {
     const t = draft().trim()
-    if (t && t !== props.note.title) props.store.renameNote(props.note.id, t)
+    if (t && t !== props.note.title && !props.store.renameNote(props.note.id, t)) return  // keep input open, warning is shown
     setEditing(false)
   }
 
@@ -232,7 +229,7 @@ const NoteItem: Component<NoteItemProps> = (props) => {
             ref={(el) => setTimeout(() => el.focus(), 0)}
           />
           <Show when={isDuplicateTitle()}>
-            <span class="note-rename-warning">A note with this title already exists</span>
+            <span class="note-rename-warning">A note in this folder already has this title</span>
           </Show>
         </div>
       </Show>

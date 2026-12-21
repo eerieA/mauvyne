@@ -2,6 +2,7 @@ import { createSignal } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import type { Note, Folder, StorageAdapter } from './storage'
 import { normaliseWikilinks } from './wikilinks'
+import { freeTitle, sameTitle } from './titles'
 
 export type { Note, Folder }
 
@@ -155,10 +156,16 @@ export function createNotesStore(adapter: StorageAdapter) {
     }, 300))
   }
 
+  // Notes in one folder are files in one directory, so their titles must differ (see titles.ts).
+  function isTitleTaken(folderId: string | null, title: string, exceptId?: string): boolean {
+    return notes.some((n) => n.folderId === folderId && n.id !== exceptId && sameTitle(n.title, title))
+  }
+
   function createNote(folderId: string | null): Note {
+    const siblingTitles = notes.filter((n) => n.folderId === folderId).map((n) => n.title)
     const note: Note = {
       id: crypto.randomUUID(),
-      title: 'Untitled',
+      title: freeTitle('Untitled', siblingTitles),
       content: '',
       folderId,
       updatedAt: Date.now(),
@@ -192,9 +199,10 @@ export function createNotesStore(adapter: StorageAdapter) {
     })
   }
 
-  function renameNote(id: string, title: string) {
+  // Returns false, changing nothing, when a sibling already has the title.
+  function renameNote(id: string, title: string): boolean {
     const existing = notes.find((n) => n.id === id)
-    if (!existing) return
+    if (!existing || isTitleTaken(existing.folderId, title, id)) return false
     withIndexRollback(() => {
       removeNoteFromIndex({ ...existing })
       setNotes(
@@ -205,6 +213,7 @@ export function createNotesStore(adapter: StorageAdapter) {
       addNoteToIndex({ ...updated })
       adapter.saveNote({ ...updated })
     })
+    return true
   }
 
   function renameFolder(id: string, name: string) {
@@ -286,6 +295,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     getChildFolders,
     getNotesInFolder,
     getFolderById,
+    isTitleTaken,
     createNote,
     createFolder,
     updateContent,
