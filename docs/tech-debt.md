@@ -22,6 +22,7 @@
 | 16 | Parent-folder walk copied in four places, none guarding a `parentId` cycle, so a corrupt index hung the UI | One `folderChain()` that stops on a missing folder or a repeated id (`folderPaths.ts`) |
 | 17 | A save pending when a note was deleted (directly or with its folder) wrote the note back, so it reappeared on next load | `deleteNote` clears the note's timer in `saveTimers` before deleting (`notes.ts`) |
 | 18 | Notes with the same title in one folder shared one file, so new `Untitled` notes overwrote each other and deleting one deleted both | `createNote` picks a free title and `renameNote` refuses a sibling's title, compared ignoring case (`titles.ts`, `notes.ts`) |
+| 19 | Overlapping Tauri adapter calls interleaved on the shared index: a save landed in a folder renamed meanwhile, a folder delete dropped another note's index entry, index writes could land out of order | Every adapter call runs through one `createSerialQueue()`, one call at a time (`serialQueue.ts`, `storage-tauri.ts`) |
 
 ## Open
 

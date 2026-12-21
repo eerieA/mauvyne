@@ -4,17 +4,7 @@ Worklist from a code review of storage, saves and the Tauri adapter. When an ite
 
 ## Fix now
 
-These do not depend on `PLAN.md` Phase 4 and stay relevant after it. Finish them before starting Phase 3: its link-rewriting renames and `[[uuid]]` migration save many notes at once and need the write queue and error surfacing. Do the write queue before error surfacing.
-
-### Tauri adapter writes can interleave
-**File:** `src/lib/storage-tauri.ts`
-
-`saveNote`, `saveFolder`, `deleteNote` and `deleteFolder` mutate the shared `index` and `await` between steps, and nothing serializes them. Known windows:
-- `renameFolder` calls `adapter.saveFolder` without awaiting it. A pending `saveNote` for a note in that folder may already have computed its path from the old folder name, so it runs `mkdir` on the old directory, writes there, and records the old path after `rebaseNotePaths` has run.
-- The cleanup loop in `deleteFolder` drops every `notePaths` entry whose file does not exist yet. A `saveNote` that has written the index but not yet the file loses its entry.
-- Two `writeIndex` calls can be in flight on the same file and finish out of order, leaving the older snapshot on disk.
-
-**Fix:** run every mutating adapter call through one promise chain in the adapter, so each call starts after the previous one finishes. Do this together with the next item.
+These do not depend on `PLAN.md` Phase 4 and stay relevant after it. Finish them before starting Phase 3: its link-rewriting renames and `[[uuid]]` migration save many notes at once and need error surfacing.
 
 ### Storage errors are swallowed
 **File:** `src/lib/notes.ts`

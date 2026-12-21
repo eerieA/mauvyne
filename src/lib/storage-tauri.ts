@@ -3,6 +3,7 @@ import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { load as loadStore } from '@tauri-apps/plugin-store'
 import type { StorageAdapter, Note, Folder } from './storage'
 import { folderChain } from './folderPaths'
+import { createSerialQueue } from './serialQueue'
 
 const STORE_FILE = 'lichra-prefs.json'
 const VAULT_KEY = 'vaultPath'
@@ -207,9 +208,9 @@ export async function createTauriAdapter(): Promise<StorageAdapter & { vaultPath
   }
   await ensureFolderDirs()
 
-  return {
-    vaultPath: vault,
-
+  // Each operation reads `index`, awaits disk calls, then writes `index` back. The
+  // public adapter below runs them one at a time so they cannot interleave.
+  const ops: StorageAdapter = {
     async loadAll() {
       index = await readIndex(vault)
       await mergeVaultFromDisk(vault, index)
@@ -294,5 +295,15 @@ export async function createTauriAdapter(): Promise<StorageAdapter & { vaultPath
       }
       await writeIndex(vault, index)
     },
+  }
+
+  const serialized = createSerialQueue()
+  return {
+    vaultPath: vault,
+    loadAll: () => serialized(() => ops.loadAll()),
+    saveNote: (note) => serialized(() => ops.saveNote(note)),
+    deleteNote: (id) => serialized(() => ops.deleteNote(id)),
+    saveFolder: (folder) => serialized(() => ops.saveFolder(folder)),
+    deleteFolder: (id) => serialized(() => ops.deleteFolder(id)),
   }
 }
