@@ -19,7 +19,7 @@ A fast, local-first Markdown workspace. Write and link notes with immediate visu
 
 ### Browser (IndexedDB storage)
 
-Notes are stored in the browser's IndexedDB. No installation required.
+Notes are stored in the browser's IndexedDB. Only Node.js is needed, with no Rust or Tauri setup.
 
 ```
 npm install
@@ -54,7 +54,7 @@ cargo tauri build
 | Browser | IndexedDB | Browser internal store |
 | Desktop (Tauri) | Filesystem | `<vault>/<folder/path>/<title>.md` |
 
-Notes are stored as plain Markdown files with YAML frontmatter. Folder structure is mirrored as real subdirectories. A `_lichra.json` file at the vault root tracks folder UUIDs. This is the only non-Markdown file in the vault.
+Notes are stored as plain Markdown files with YAML frontmatter. Folder structure is mirrored as real subdirectories. A `_lichra.json` file at the vault root tracks folder UUIDs and note paths across renames. This is the only non-Markdown file in the vault.
 
 ## Keyboard shortcuts
 
