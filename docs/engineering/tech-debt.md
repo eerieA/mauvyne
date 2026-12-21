@@ -1,4 +1,4 @@
-# Lichra — Tech Debt & Known Issues
+# Lichra: Tech Debt & Known Issues
 
 ## Resolved
 
@@ -14,7 +14,7 @@
 | 8 | No Content Security Policy | CSP set in `src-tauri/tauri.conf.json`; scripts locked to `'self'` |
 | 9 | No tests | Vitest added; 38 tests across `storage-tauri`, `notes`, and `wikilinks` modules |
 | 10 | Wikilink authoring gap | The `[[` picker inserts a link that resolves immediately; links written elsewhere resolve by title with no load-time rewrite (`wikilinkCompletion.ts`) |
-| 11 | Undo history shared across notes | Per-note `Map<noteId, EditorState>` in `Editor.tsx` — history, cursor, and scroll scoped per note |
+| 11 | Undo history shared across notes | Per-note `Map<noteId, EditorState>` in `Editor.tsx`, so history, cursor, and scroll are scoped per note |
 | 12 | Shared save timer dropped pending saves when switching notes within 300 ms | One debounce timer per note in `scheduleSave` (`notes.ts`) |
 | 13 | Folder rename left `notePaths` stale, so deleted notes reappeared on next load | `rebaseNotePaths()` updates the index paths inside a renamed folder (`storage-tauri.ts`) |
 | 14 | Note titles inserted unescaped into preview HTML | The wikilink rule in `markdown.ts` escapes the title |
@@ -48,9 +48,9 @@ The renderer sets `linkify: true`, so text that looks like a domain becomes a li
 
 ---
 
-### SVG icons use `<img>` — no `currentColor` support
+### SVG icons use `<img>`, so no `currentColor` support
 **File:** `src/App.tsx`, `src/assets/icons/`
 
-SVG icons are imported as asset URLs and rendered via `<img>`, which cannot inherit CSS `currentColor`. Currently worked around with a fixed fill colour in the SVG and opacity transitions in CSS. This breaks when a light theme is added — a light-coloured icon is invisible on a light background.
+SVG icons are imported as asset URLs and rendered via `<img>`, which cannot inherit CSS `currentColor`. Currently worked around with a fixed fill colour in the SVG and opacity transitions in CSS. This breaks when a light theme is added, because a light-coloured icon is invisible on a light background.
 
 **Planned fix:** install `vite-plugin-solid-svg` and import SVG files as SolidJS components instead. This renders them as inline SVG DOM, so `fill="currentColor"` works and the icon colour is fully controlled by CSS. Change the import style from `import pinIcon from './assets/icons/pin.svg'` to `import PinIcon from './assets/icons/pin.svg?component-solid'` and render `<PinIcon />` instead of `<img src={pinIcon} />`. Do this before implementing the light theme.
