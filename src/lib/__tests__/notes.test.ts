@@ -122,6 +122,16 @@ describe('createNotesStore save scheduling', () => {
     return { adapter, saved }
   }
 
+  it('rewrites id links to titles on load and saves only the notes it changed', async () => {
+    const linker = { ...note('a', 'A'), content: 'see [[b]] and [[gone]]' }
+    const { adapter, saved } = recordingAdapter([linker, note('b', 'B'), note('c', 'C')], [])
+    const store = createNotesStore(adapter)
+    await store.load()
+
+    expect(store.notes.find((n) => n.id === 'a')?.content).toBe('see [[B]] and [[gone]]')
+    expect(saved).toEqual(['a'])
+  })
+
   it('gives a new note a title no sibling has', async () => {
     const { adapter } = recordingAdapter([note('a', 'Untitled', 'f')], [folder('f', 'F')])
     const store = createNotesStore(adapter)

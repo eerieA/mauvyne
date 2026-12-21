@@ -1,7 +1,7 @@
 import { createSignal } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import type { Note, Folder, StorageAdapter } from './storage'
-import { normaliseWikilinks } from './wikilinks'
+import { linkIndex, migrateIdLinks } from './wikilinks'
 import { freeTitle, sameTitle } from './titles'
 
 export type { Note, Folder }
@@ -292,12 +292,11 @@ export function createNotesStore(adapter: StorageAdapter) {
 
   async function load() {
     const { notes: loadedNotes, folders: loadedFolders } = await adapter.loadAll()
-    // Build a title index just for migration — maps lowerTitle → Note
-    const titleIndex = new Map(loadedNotes.map((n) => [n.title.toLowerCase(), n]))
+    const index = linkIndex(loadedNotes, loadedFolders)
     const migratedNotes = loadedNotes.map((n) => {
-      const migrated = normaliseWikilinks(n.content, titleIndex)
-      if (migrated === n.content) return n
-      const updated = { ...n, content: migrated }
+      const { content, changed } = migrateIdLinks(n.content, loadedNotes, index)
+      if (changed === 0) return n
+      const updated = { ...n, content }
       track(`Could not update links in "${n.title}"`, adapter.saveNote(updated))
       return updated
     })

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  normaliseWikilinks,
+  migrateIdLinks,
   parseWikilink,
   findWikilinks,
   linkIndex,
@@ -16,50 +16,36 @@ function folder(id: string, name: string, parentId: string | null = null): Folde
   return { id, name, parentId }
 }
 
-// ── normaliseWikilinks ─────────────────────────────────────────────────────
+// ── migrateIdLinks ─────────────────────────────────────────────────────────
 
-describe('normaliseWikilinks', () => {
-  const UUID = '3f2a1b00-0000-0000-0000-000000000000'
+describe('migrateIdLinks', () => {
+  const folders = [folder('w', 'Work'), folder('a', 'Archive')]
+  const notes = [note('id-1', 'Plan', '', 'w'), note('id-2', 'Plan', '', 'a'), note('id-3', 'Solo', '', 'w')]
+  const migrate = (content: string) => migrateIdLinks(content, notes, linkIndex(notes, folders))
 
-  it('rewrites [[Title]] to [[id]] when title is found', () => {
-    const n = note(UUID, 'My Note')
-    const titleIndex = new Map([[n.title.toLowerCase(), n]])
-    const result = normaliseWikilinks('[[My Note]]', titleIndex)
-    expect(result).toBe(`[[${UUID}]]`)
+  it('rewrites an id link to the bare title when that finds the note', () => {
+    expect(migrate('see [[id-3]]')).toEqual({ content: 'see [[Solo]]', changed: 1 })
   })
 
-  it('is case-insensitive when matching titles', () => {
-    const n = note(UUID, 'My Note')
-    const titleIndex = new Map([[n.title.toLowerCase(), n]])
-    const result = normaliseWikilinks('[[my note]]', titleIndex)
-    expect(result).toBe(`[[${UUID}]]`)
+  it('rewrites to the folder path when the title is shared', () => {
+    expect(migrate('[[id-1]] and [[id-2]]').content).toBe('[[Work/Plan]] and [[Archive/Plan]]')
   })
 
-  it('leaves [[uuid]] unchanged (already migrated)', () => {
-    const titleIndex = new Map<string, Note>()
-    const result = normaliseWikilinks(`[[${UUID}]]`, titleIndex)
-    expect(result).toBe(`[[${UUID}]]`)
+  it('keeps a heading and an alias', () => {
+    expect(migrate('[[id-3#Goals|the goals]]').content).toBe('[[Solo#Goals|the goals]]')
   })
 
-  it('leaves unresolved title links unchanged', () => {
-    const titleIndex = new Map<string, Note>()
-    const result = normaliseWikilinks('[[Unknown Note]]', titleIndex)
-    expect(result).toBe('[[Unknown Note]]')
+  it('leaves unknown ids and title links alone', () => {
+    expect(migrate('[[nope]] [[Solo]]')).toEqual({ content: '[[nope]] [[Solo]]', changed: 0 })
   })
 
-  it('migrates only matching links and preserves unresolved ones', () => {
-    const n = note(UUID, 'Known')
-    const titleIndex = new Map([[n.title.toLowerCase(), n]])
-    const result = normaliseWikilinks('[[Known]] and [[Unknown]]', titleIndex)
-    expect(result).toBe(`[[${UUID}]] and [[Unknown]]`)
+  it('leaves links in code alone', () => {
+    expect(migrate('`[[id-3]]`').changed).toBe(0)
   })
 
-  it('is idempotent — migrating twice produces the same result', () => {
-    const n = note(UUID, 'My Note')
-    const titleIndex = new Map([[n.title.toLowerCase(), n]])
-    const once = normaliseWikilinks('[[My Note]]', titleIndex)
-    const twice = normaliseWikilinks(once, titleIndex)
-    expect(twice).toBe(once)
+  it('is idempotent', () => {
+    const once = migrate('[[id-1]]').content
+    expect(migrate(once).content).toBe(once)
   })
 })
 

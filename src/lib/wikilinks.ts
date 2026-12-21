@@ -3,24 +3,6 @@ import type { Folder, Note } from './storage'
 import { folderChain } from './folderPaths'
 import { sameTitle, titleKey } from './titles'
 
-const WIKILINK_RE = /\[\[([^\]]+)\]\]/g
-
-// Rewrites [[Title]] links to [[id]] on every load, including externally-edited notes.
-// Safe to call repeatedly — UUID tokens are left untouched.
-export function normaliseWikilinks(content: string, titleIndex: Map<string, Note>): string {
-  return content.replace(WIKILINK_RE, (original, token: string) => {
-    const trimmed = token.trim()
-    // Already an ID (present in idIndex means it's a valid note id — but we
-    // don't have idIndex here, so use the heuristic: UUIDs contain hyphens
-    // and are 36 chars). If it looks like a UUID, leave it alone.
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) {
-      return original
-    }
-    const note = titleIndex.get(trimmed.toLowerCase())
-    return note ? `[[${note.id}]]` : original
-  })
-}
-
 // ── Title-based links ──────────────────────────────────────────────────────
 // `[[Title]]`, `[[folder/Title]]`, `[[Title#Heading]]`, `[[Title|shown text]]`, as Obsidian
 // writes them. A path is read from the vault root first, as Obsidian reads it wherever the link
@@ -201,6 +183,30 @@ export function rewriteLinks(
     if (target === null) continue
     const targetFrom = span.from + 2
     out += content.slice(last, targetFrom) + target
+    last = targetFrom + targetEnd(span.inner)
+    changed++
+  }
+  return { content: out + content.slice(last), changed }
+}
+
+// Earlier versions wrote `[[id]]` links. Rewrites each that names a note in `notes` to the title
+// form that finds that note, keeping any heading and alias. Links that name no note, and links
+// in code, are left alone, and text with no id links comes back unchanged.
+export function migrateIdLinks(
+  content: string,
+  notes: Note[],
+  index: LinkIndex,
+): { content: string; changed: number } {
+  const byId = new Map(notes.map((n) => [n.id, n]))
+  let out = ''
+  let last = 0
+  let changed = 0
+  for (const span of findWikilinks(content)) {
+    const link = parseWikilink(span.inner)
+    const note = link && !link.absolute && link.path.length === 0 ? byId.get(link.title) : undefined
+    if (!note) continue
+    const targetFrom = span.from + 2
+    out += content.slice(last, targetFrom) + index.targetFor(note)
     last = targetFrom + targetEnd(span.inner)
     changed++
   }
