@@ -73,7 +73,7 @@ The vault folder is the database: no index file, no Lichra-specific frontmatter.
 - **Title = file name** (without `.md`). Drop `title` from frontmatter
 - **Ids in memory only:** note and folder ids are assigned at load for tabs and editor state, and never written to disk. Drop `id` from frontmatter
 - **`updatedAt` from file modified time,** not frontmatter. Drop `updatedAt` from frontmatter
-- **Preserve user frontmatter:** keep any other frontmatter (e.g. `tags` written by another tool) verbatim. Today `serializeFrontmatter` writes only `id`/`title`/`updatedAt`, so other keys are lost on save
+- **Preserve user frontmatter:** keep all frontmatter exactly as it is in the file, including `id`, `title` and `updatedAt`, which other tools also use. Today a save replaces those three. A note without frontmatter gets none
 - **Remove `_lichra.json`:** folders are directories; the note → file map is built by scanning at load and kept in memory
 - **Skip dot-folders** (`.lichra/`, `.obsidian/`, `.git/`) and `node_modules` when scanning. The list is fixed for now
 - **Title validation in the GUI:** warn when a title can't be a file name (`< > : " / \ | ? *`, control characters, trailing dot or space, reserved names like `CON`/`NUL`), when it contains `#`, `|`, `[` or `]` (valid file name characters, but a wikilink can't name such a note, because they end or split the link target), or when another note in the same folder already has it. Folder names get the same checks, since `[[Folder/Title]]` paths run through them. Replaces the silent `_` substitution in `sanitizeFilename`. Same rules in browser mode, so a vault can move between modes
@@ -81,7 +81,7 @@ The vault folder is the database: no index file, no Lichra-specific frontmatter.
 - **Safe renames:** rename the file on disk instead of removing the old one and writing a new one. Refuse a target path that another file already has (another tool may have created it since load), but allow a rename that only changes case (`note` to `Note`), where a case-insensitive filesystem reports the note's own file as the target
 - **Folder deletion:** every directory now shows in the sidebar, so a folder of images looks empty there. Before deleting a folder, count the files in it that Lichra doesn't show (skipped folders included) and, if there are any, say how many in the confirmation
 - **Delete to the OS trash:** deleting a note or folder on desktop sends it to the trash through a Rust command (`trash` crate) that accepts only paths inside the vault. If the trash is unavailable (e.g. some network drives), show the error and delete nothing. A folder goes to the trash as one item, so the store makes one `deleteFolder` call that covers everything inside, instead of deleting each note first. The storage port says only "delete", so browser and future hosted adapters choose their own way to do it
-- **Migration:** on first load, strip `id`/`title`/`updatedAt` from frontmatter and delete `_lichra.json`. This sets every note's modified time to the migration time, once. A title that differs from its file name (sanitized, or the file was renamed outside Lichra) takes the file name, and one "Update N links?" prompt covers the links to all such notes. The adapter has to report the old titles from `loadAll`, since the prompt compares links before and after
+- **No migration:** only development vaults have Lichra-style frontmatter or a `_lichra.json`. Both are ignored: the frontmatter counts as user frontmatter, and the title is the file name
 - **Drop `[[uuid]]` link migration:** desktop ids no longer survive a restart, so `migrateIdLinks` can never match there, and browser vaults are already converted when they load. Remove it with its tests. Any `[[uuid]]` link still in a vault shows as missing
 
 **Order:**
@@ -90,11 +90,10 @@ The vault folder is the database: no index file, no Lichra-specific frontmatter.
 3. Title and folder name validation, in both modes
 4. Rewrite the adapter: scan without an index, safe saves and renames
 5. Folder deletion warning, then the trash command
-6. Migration last, tried on a copy of a real vault first
 
 **Files changed:** `src/lib/storage-tauri.ts`, `src/lib/storage.ts`, `src/lib/notes.ts`, `src/lib/titles.ts`, `src/lib/wikilinks.ts`, new modules for the pure helpers and the IndexedDB adapter, title input and delete UI in `src/sidebar/FolderTree.tsx` / `src/sidebar/Sidebar.tsx`, `src-tauri/Cargo.toml`, `src-tauri/src/`.
 
-**Verify:** a vault with only plain `.md` files and folders loads correctly; renaming or moving a note in Finder/VS Code shows up under its new name on next load; frontmatter written by another tool survives a Lichra save; invalid and duplicate titles are warned about; a rename onto a file created outside Lichra is refused and leaves both files unchanged, while a case-only rename works; a save that fails partway leaves the old text intact; deleting a folder that holds an image warns first, and the folder can be restored whole from the OS trash; migrating a vault with a sanitized title asks to update the links to it.
+**Verify:** a vault with only plain `.md` files and folders loads correctly; renaming or moving a note in Finder/VS Code shows up under its new name on next load; frontmatter written by another tool survives a Lichra save; invalid and duplicate titles are warned about; a rename onto a file created outside Lichra is refused and leaves both files unchanged, while a case-only rename works; a save that fails partway leaves the old text intact; deleting a folder that holds an image warns first, and the folder can be restored whole from the OS trash; `id`, `title` and `updatedAt` written by another tool survive a save, and a note saved without frontmatter has none.
 
 ### Phase 5 - Tauri desktop improvements
 

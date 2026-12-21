@@ -28,17 +28,9 @@
 | 22 | The fs capability allowed the webview to read and write anywhere on disk | The capability allows no paths; the folder dialog allows the vault it picks, and Rust setup allows the saved vault at launch (`default.json`, `lib.rs`, `storage-tauri.ts`) |
 | 23 | Only the new-folder input refused a sibling folder's name, so the store let two sibling folders share one directory, and a path-qualified link could match both | `createFolder` and `renameFolder` refuse a sibling's name, compared ignoring case (`notes.ts`) |
 | 24 | Pure helpers lived in adapter modules, so their tests had to mock all three Tauri plugins, and `storage.ts` mixed the adapter interface with the IndexedDB adapter | Helpers moved to `frontmatter.ts` and `vaultPaths.ts`, and the IndexedDB adapter to `storage-indexeddb.ts` |
+| 25 | The Tauri adapter's file I/O had almost no tests | `storage-tauri-adapter.test.ts` runs the adapter against an in-memory filesystem that ignores case in paths and tracks modified times |
 
 ## Open
-
-### Tauri adapter I/O tests
-**File:** `src/lib/storage-tauri.ts`
-
-The adapter's file I/O operations (`saveNote`, `saveFolder`, `deleteNote`, `deleteFolder`, `mergeVaultFromDisk`) have no automated test coverage. Testing them requires either a real vault on disk or a fake filesystem (e.g. `memfs`).
-
-**Deferred until:** a `memfs`-based test harness is set up. Lower priority now that the pure logic functions (path resolution, frontmatter, index) are covered.
-
----
 
 ### Bare file names render as links
 **File:** `src/lib/markdown.ts`
