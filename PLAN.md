@@ -53,6 +53,7 @@ Replace the single shared `EditorView` with a per-note `EditorState` model. This
 
 Links are stored on disk by title instead of by UUID, in the syntax Obsidian uses. Both storage modes (IndexedDB and Tauri) follow the same rules.
 
+- **First, refresh the editor when the store changes a note:** `Editor.tsx` builds each note's `EditorState` once and reuses it, so content the store changes from outside the editor never reaches an open note. A rename rewrite would then be undone: the stale state shows the old links, and the next keystroke saves them back. When a note's content changes from anywhere but its own editor, replace its cached `EditorState` (or drop it, so the next switch rebuilds it). Phase 5's file watcher reuses this
 - **Syntax:** `[[Title]]`; `[[folder/Title]]` when a title is not unique; `[[Title|shown text]]` for display text; `[[Title#Heading]]` links to the note (the heading is ignored for now)
 - **Resolution:** case-insensitive title match. A path-qualified link matches on the note's folder path. One match → link; no match → `wikilink--missing`; several matches for a bare title → new `wikilink--ambiguous` style (never pick one silently)
 - **Rendering:** replace the regex over rendered HTML (`processWikilinks`) with a markdown-it inline rule. This stops `[[...]]` inside code blocks and inline code from becoming links, and escapes titles by construction
@@ -60,9 +61,9 @@ Links are stored on disk by title instead of by UUID, in the syntax Obsidian use
 - **Rename inside Lichra (ask first):** renaming a note counts the links pointing to it and asks "Update N links?". On yes, rewrite those links and save the affected notes. Renaming a folder does the same for path-qualified links through that folder
 - **Migration:** on load, rewrite `[[uuid]]` → `[[Title]]` (path-qualified if the title is not unique) and save. Replaces `normaliseWikilinks`, which did the opposite
 
-**Files changed:** `src/lib/wikilinks.ts`, `src/lib/markdown.ts`, `src/editor/wikilinkCompletion.ts`, `src/lib/notes.ts`, rename confirmation UI.
+**Files changed:** `src/editor/Editor.tsx`, `src/lib/wikilinks.ts`, `src/lib/markdown.ts`, `src/editor/wikilinkCompletion.ts`, `src/lib/notes.ts`, rename confirmation UI.
 
-**Verify:** unit tests for resolution (unique, case, path-qualified, ambiguous, missing, alias), migration, and rename rewrite; existing `[[uuid]]` vault opens with readable `[[Title]]` links; the vault's links work when opened in Obsidian; renaming a linked note asks first and updates links only on yes.
+**Verify:** a note open in a tab shows rewritten links after a rename, and typing in it does not bring the old links back; unit tests for resolution (unique, case, path-qualified, ambiguous, missing, alias), migration, and rename rewrite; existing `[[uuid]]` vault opens with readable `[[Title]]` links; the vault's links work when opened in Obsidian; renaming a linked note asks first and updates links only on yes.
 
 ### Phase 4 — Filesystem as source of truth (Tauri)
 
