@@ -133,7 +133,7 @@ function Workspace(props: { store: ReturnType<typeof createNotesStore> }) {
             </button>
           </Show>
         </div>
-        <Editor note={store.currentNote()} onInput={handleInput} notes={store.notes as Note[]} />
+        <Editor note={store.currentNote()} onInput={handleInput} notes={store.notes as Note[]} links={links()} />
       </div>
       <Preview html={html()} onClick={handlePreviewClick} />
       <Show when={store.storageError()}>

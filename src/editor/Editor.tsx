@@ -8,11 +8,13 @@ import { oneDark } from '@codemirror/theme-one-dark'
 import { wikilinkAutocomplete } from './wikilinkCompletion'
 import { externalChange } from './externalChange'
 import type { Note } from '../lib/storage'
+import type { LinkIndex } from '../lib/wikilinks'
 
 interface Props {
   note: Note | undefined
   onInput: (value: string) => void
   notes: Note[]
+  links: LinkIndex
 }
 
 const Editor: Component<Props> = (props) => {
@@ -30,7 +32,7 @@ const Editor: Component<Props> = (props) => {
         markdown({ codeLanguages: languages }),
         oneDark,
         EditorView.lineWrapping,
-        wikilinkAutocomplete(() => props.notes),
+        wikilinkAutocomplete(() => props.notes, () => props.links),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
             props.onInput(update.state.doc.toString())
