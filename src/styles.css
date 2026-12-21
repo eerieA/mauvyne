@@ -56,6 +56,50 @@ body {
   cursor: pointer;
 }
 
+/* ── Modal ── */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.modal {
+  max-width: min(26rem, 90vw);
+  padding: 1rem 1.25rem;
+  background: #252525;
+  border: 1px solid #444;
+  border-radius: 6px;
+  color: #e0e0e0;
+  font-size: 0.9rem;
+}
+
+.modal p { margin: 0 0 0.5rem; }
+.modal-detail { color: #999; font-size: 0.8rem; }
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.modal-actions button {
+  background: none;
+  border: 1px solid #555;
+  border-radius: 3px;
+  padding: 0.25rem 0.75rem;
+  color: #e0e0e0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.modal-actions .modal-primary { background: #2f5fa8; border-color: #2f5fa8; }
+
 /* ── Layout ── */
 
 .workspace {

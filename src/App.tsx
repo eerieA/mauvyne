@@ -136,6 +136,22 @@ function Workspace(props: { store: ReturnType<typeof createNotesStore> }) {
         <Editor note={store.currentNote()} onInput={handleInput} notes={store.notes as Note[]} links={links()} />
       </div>
       <Preview html={html()} onClick={handlePreviewClick} />
+      <Show when={store.linkPrompt()}>
+        {(prompt) => (
+          <div class="modal-backdrop">
+            <div class="modal" role="alertdialog" aria-labelledby="link-prompt-title">
+              <p id="link-prompt-title">
+                Update {prompt().links} {prompt().links === 1 ? 'link' : 'links'} in {prompt().notes} {prompt().notes === 1 ? 'note' : 'notes'}?
+              </p>
+              <p class="modal-detail">Links that no longer find their note, or now find several, are rewritten to find it again.</p>
+              <div class="modal-actions">
+                <button onClick={prompt().dismiss}>Leave them</button>
+                <button class="modal-primary" onClick={prompt().accept} autofocus>Update</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </Show>
       <Show when={store.storageError()}>
         {(message) => (
           <div class="storage-error" role="alert">

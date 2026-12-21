@@ -189,6 +189,23 @@ export function rewriteLinks(
   return { content: out + content.slice(last), changed }
 }
 
+// The notes whose links `rewriteLinks` would change, with their new text, and how many links change in all.
+export function planLinkUpdates(
+  notes: Note[],
+  before: LinkIndex,
+  after: LinkIndex,
+): { updates: { id: string; content: string }[]; links: number } {
+  const updates: { id: string; content: string }[] = []
+  let links = 0
+  for (const n of notes) {
+    const { content, changed } = rewriteLinks(n.content, before, after)
+    if (changed === 0) continue
+    updates.push({ id: n.id, content })
+    links += changed
+  }
+  return { updates, links }
+}
+
 // Earlier versions wrote `[[id]]` links. Rewrites each that names a note in `notes` to the title
 // form that finds that note, keeping any heading and alias. Links that name no note, and links
 // in code, are left alone, and text with no id links comes back unchanged.

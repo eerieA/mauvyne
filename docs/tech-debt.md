@@ -39,6 +39,15 @@ The adapter's file I/O operations (`saveNote`, `saveFolder`, `deleteNote`, `dele
 
 ---
 
+### Bare file names render as links
+**File:** `src/lib/markdown.ts`
+
+The renderer sets `linkify: true`, so text that looks like a domain becomes a link. `.md` is a real top-level domain, so `Plan.md` links to `http://plan.md` and a click leaves the app for that site. Note file names are common in notes, so this is easy to hit.
+
+**Planned fix:** `md.linkify.set({ fuzzyLink: false })`, so only text starting with `http://`, `https://` or `www.` links. Test that `Hub.md` stays text and `https://example.com` still links.
+
+---
+
 ### Wikilink authoring gap
 **File:** `src/lib/wikilinks.ts`
 

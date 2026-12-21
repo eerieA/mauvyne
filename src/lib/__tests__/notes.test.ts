@@ -132,6 +132,57 @@ describe('createNotesStore save scheduling', () => {
     expect(saved).toEqual(['a'])
   })
 
+  describe('link prompt', () => {
+    const linked = (content: string, id = 'a') => ({ ...note(id, id.toUpperCase()), content })
+
+    it('asks after a rename and rewrites links only on accept', async () => {
+      const { adapter } = recordingAdapter([linked('[[Target]] x', 'a'), note('t', 'Target')], [])
+      const store = createNotesStore(adapter)
+      await store.load()
+
+      expect(store.renameNote('t', 'Renamed')).toBe(true)
+      const prompt = store.linkPrompt()
+      expect(prompt).toMatchObject({ links: 1, notes: 1 })
+      expect(store.notes.find((n) => n.id === 'a')?.content).toBe('[[Target]] x')
+
+      prompt!.accept()
+      expect(store.notes.find((n) => n.id === 'a')?.content).toBe('[[Renamed]] x')
+      expect(store.linkPrompt()).toBeNull()
+    })
+
+    it('leaves links alone when dismissed', async () => {
+      const { adapter } = recordingAdapter([linked('[[Target]]'), note('t', 'Target')], [])
+      const store = createNotesStore(adapter)
+      await store.load()
+
+      store.renameNote('t', 'Renamed')
+      store.linkPrompt()!.dismiss()
+      expect(store.linkPrompt()).toBeNull()
+      expect(store.notes.find((n) => n.id === 'a')?.content).toBe('[[Target]]')
+    })
+
+    it('does not ask when no link is affected', async () => {
+      const { adapter } = recordingAdapter([linked('[[Other]]'), note('t', 'Target'), note('o', 'Other')], [])
+      const store = createNotesStore(adapter)
+      await store.load()
+
+      store.renameNote('t', 'Renamed')
+      expect(store.linkPrompt()).toBeNull()
+    })
+
+    it('asks after a new note makes a bare link ambiguous, and qualifies the link on accept', async () => {
+      const folders = [folder('f', 'F')]
+      const { adapter } = recordingAdapter([linked('[[Untitled]]'), note('u', 'Untitled', 'f')], folders)
+      const store = createNotesStore(adapter)
+      await store.load()
+
+      store.createNote(null)
+      expect(store.linkPrompt()).toMatchObject({ links: 1, notes: 1 })
+      store.linkPrompt()!.accept()
+      expect(store.notes.find((n) => n.id === 'a')?.content).toBe('[[F/Untitled]]')
+    })
+  })
+
   it('gives a new note a title no sibling has', async () => {
     const { adapter } = recordingAdapter([note('a', 'Untitled', 'f')], [folder('f', 'F')])
     const store = createNotesStore(adapter)

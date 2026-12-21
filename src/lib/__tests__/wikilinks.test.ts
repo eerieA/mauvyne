@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   migrateIdLinks,
+  planLinkUpdates,
   parseWikilink,
   findWikilinks,
   linkIndex,
@@ -255,5 +256,28 @@ describe('rewriteLinks', () => {
       content: '[[Work/Plan]] [[/Work/Plan|x]] [[Archive/Plan]]',
       changed: 2,
     })
+  })
+})
+
+describe('planLinkUpdates', () => {
+  it('lists each note whose links change, and counts the links', () => {
+    const notes = [
+      note('a', 'A', '[[Old]] and [[Old]]'),
+      note('b', 'B', '[[Old|shown]]'),
+      note('c', 'C', '[[Other]]'),
+      note('o', 'Old'),
+    ]
+    const after = notes.map((n) => (n.id === 'o' ? { ...n, title: 'New' } : n))
+    const plan = planLinkUpdates(notes, linkIndex(notes, []), linkIndex(after, []))
+    expect(plan.links).toBe(3)
+    expect(plan.updates).toEqual([
+      { id: 'a', content: '[[New]] and [[New]]' },
+      { id: 'b', content: '[[New|shown]]' },
+    ])
+  })
+
+  it('plans nothing when no link changes', () => {
+    const notes = [note('a', 'A', '[[B]]'), note('b', 'B')]
+    expect(planLinkUpdates(notes, linkIndex(notes, []), linkIndex(notes, []))).toEqual({ updates: [], links: 0 })
   })
 })

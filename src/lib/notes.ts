@@ -1,10 +1,18 @@
 import { createSignal } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import type { Note, Folder, StorageAdapter } from './storage'
-import { linkIndex, migrateIdLinks } from './wikilinks'
+import { linkIndex, migrateIdLinks, planLinkUpdates, type LinkIndex } from './wikilinks'
 import { freeTitle, sameTitle } from './titles'
 
 export type { Note, Folder }
+
+// A question the store has asked the user: rewrite `links` links in `notes` notes so they still find their notes.
+export interface LinkPrompt {
+  links: number
+  notes: number
+  accept(): void
+  dismiss(): void
+}
 
 // ── Children map index ─────────────────────────────────────────────────────
 // Keyed by parentId (null = root). O(1) lookup for sidebar rendering.
@@ -49,6 +57,9 @@ export function createNotesStore(adapter: StorageAdapter) {
 
   // One pending save per note, so editing note B doesn't cancel note A's save
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>()
+
+  // Set when a rename or a new note leaves links that need rewriting, until the user answers
+  const [linkPrompt, setLinkPrompt] = createSignal<LinkPrompt | null>(null)
 
   // The latest storage failure, shown to the user until dismissed
   const [storageError, setStorageError] = createSignal<string | null>(null)
@@ -176,7 +187,30 @@ export function createNotesStore(adapter: StorageAdapter) {
     return notes.some((n) => n.folderId === folderId && n.id !== exceptId && sameTitle(n.title, title))
   }
 
+  // A copy, because the indexes the prompt keeps must not follow edits made while it is open.
+  function currentLinks(): LinkIndex {
+    return linkIndex(notes.map((n) => ({ ...n })), folders.map((f) => ({ ...f })))
+  }
+
+  // Call after the change, with the index taken before it. Rewrites nothing until the user accepts.
+  function offerLinkUpdate(before: LinkIndex) {
+    const after = currentLinks()
+    const plan = planLinkUpdates(notes, before, after)
+    if (plan.links === 0) return
+    setLinkPrompt({
+      links: plan.links,
+      notes: plan.updates.length,
+      accept() {
+        setLinkPrompt(null)
+        // Plan again: the notes may have changed since the question was asked
+        for (const { id, content } of planLinkUpdates(notes, before, after).updates) updateContent(id, content)
+      },
+      dismiss: () => setLinkPrompt(null),
+    })
+  }
+
   function createNote(folderId: string | null): Note {
+    const before = currentLinks()
     const siblingTitles = notes.filter((n) => n.folderId === folderId).map((n) => n.title)
     const note: Note = {
       id: crypto.randomUUID(),
@@ -188,6 +222,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     setNotes(produce((ns) => ns.push(note)))
     addNoteToIndex(note)
     track(`Could not create "${note.title}"`, adapter.saveNote(note))
+    offerLinkUpdate(before)
     return note
   }
 
@@ -225,6 +260,7 @@ export function createNotesStore(adapter: StorageAdapter) {
   function renameNote(id: string, title: string): boolean {
     const existing = notes.find((n) => n.id === id)
     if (!existing || isTitleTaken(existing.folderId, title, id)) return false
+    const before = currentLinks()
     withIndexRollback(() => {
       removeNoteFromIndex({ ...existing })
       setNotes(
@@ -235,6 +271,7 @@ export function createNotesStore(adapter: StorageAdapter) {
       addNoteToIndex({ ...updated })
       track(`Could not rename note to "${title}"`, adapter.saveNote({ ...updated }))
     })
+    offerLinkUpdate(before)
     return true
   }
 
@@ -329,6 +366,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     deleteFolder,
     resolveWikilink,
     navigateToNote,
+    linkPrompt,
     load,
     storageError,
     dismissStorageError: () => setStorageError(null),
