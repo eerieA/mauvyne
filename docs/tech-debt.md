@@ -9,15 +9,15 @@
 | 3 | Race condition in state updates | `withIndexRollback(fn)` snapshots and restores index signals on error |
 | 4 | Fragile frontmatter parsing | `\r\n` normalised before regex match; colon-in-value was a false positive |
 | 5 | Back-pointer callback for wikilink navigation | `store.navigateToNote(id)` replaces the `onRegisterNavigate` side-channel |
-| 6 | Duplicate titles silently corrupt title index | Wikilinks now store `[[uuid]]`; `normaliseWikilinks()` rewrites legacy `[[Title]]` links on load |
+| 6 | Duplicate titles silently corrupt title index | Links resolve through `linkIndex`: a bare title matching several notes is ambiguous and is never picked (`wikilinks.ts`) |
 | 7 | Duplicate delete button components | Single `ConfirmButton` component replaces `NoteDeleteButton` + `FolderDeleteButton` |
 | 8 | No Content Security Policy | CSP set in `src-tauri/tauri.conf.json`; scripts locked to `'self'` |
 | 9 | No tests | Vitest added; 38 tests across `storage-tauri`, `notes`, and `wikilinks` modules |
-| 10 | Wikilink authoring gap | `[[` autocomplete picker inserted in CodeMirror editor inserts `[[uuid]]` directly, resolving immediately without an app restart |
+| 10 | Wikilink authoring gap | The `[[` picker inserts a link that resolves immediately; links written elsewhere resolve by title with no load-time rewrite (`wikilinkCompletion.ts`) |
 | 11 | Undo history shared across notes | Per-note `Map<noteId, EditorState>` in `Editor.tsx` — history, cursor, and scroll scoped per note |
 | 12 | Shared save timer dropped pending saves when switching notes within 300 ms | One debounce timer per note in `scheduleSave` (`notes.ts`) |
 | 13 | Folder rename left `notePaths` stale, so deleted notes reappeared on next load | `rebaseNotePaths()` updates the index paths inside a renamed folder (`storage-tauri.ts`) |
-| 14 | Note titles inserted unescaped into preview HTML | `processWikilinks` escapes the title (`wikilinks.ts`) |
+| 14 | Note titles inserted unescaped into preview HTML | The wikilink rule in `markdown.ts` escapes the title |
 | 15 | Saving a note discarded frontmatter written by other tools (e.g. Obsidian `tags`) | `saveNote` keeps non-Lichra frontmatter lines verbatim via `extraFrontmatterLines()` (`storage-tauri.ts`) |
 | 16 | Parent-folder walk copied in four places, none guarding a `parentId` cycle, so a corrupt index hung the UI | One `folderChain()` that stops on a missing folder or a repeated id (`folderPaths.ts`) |
 | 17 | A save pending when a note was deleted (directly or with its folder) wrote the note back, so it reappeared on next load | `deleteNote` clears the note's timer in `saveTimers` before deleting (`notes.ts`) |
@@ -45,15 +45,6 @@ The adapter's file I/O operations (`saveNote`, `saveFolder`, `deleteNote`, `dele
 The renderer sets `linkify: true`, so text that looks like a domain becomes a link. `.md` is a real top-level domain, so `Plan.md` links to `http://plan.md` and a click leaves the app for that site. Note file names are common in notes, so this is easy to hit.
 
 **Planned fix:** `md.linkify.set({ fuzzyLink: false })`, so only text starting with `http://`, `https://` or `www.` links. Test that `Hub.md` stays text and `https://example.com` still links.
-
----
-
-### Wikilink authoring gap
-**File:** `src/lib/wikilinks.ts`
-
-`normaliseWikilinks()` runs at `load()` time only. If a user writes `[[Title]]` in an external editor and clicks the link in the same session before restarting, it renders as a missing link. Resolves correctly on the next app launch.
-
-**Planned fix:** `[[` autocomplete picker in the editor (requires replacing the plain textarea with CodeMirror first). See `docs/architecture.md` — v1.5 Ideas.
 
 ---
 

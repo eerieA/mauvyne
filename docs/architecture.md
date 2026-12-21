@@ -28,7 +28,7 @@ Folder { id, name, parentId }   // adjacency list, rename is O(1)
 Note   { id, title, content, folderId, updatedAt }
 ```
 
-Wikilinks are currently stored as `[[uuid]]` and resolved via an in-memory id index (`Map<id, Note>`); legacy `[[Title]]` links are rewritten to `[[uuid]]` on load. This changes in v2 (see *Title-based wikilinks* below): links will be stored as `[[Title]]` so other tools can read the vault.
+Wikilinks are stored by title (`[[Title]]`, `[[folder/Title]]`) so other tools can read the vault. They are resolved by a pure `linkIndex` built from the notes and folders (`src/lib/wikilinks.ts`), not stored anywhere; see *Title-based wikilinks* below.
 
 ## Storage
 
@@ -75,7 +75,7 @@ See [tech-debt.md](tech-debt.md) for a prioritised list of issues to address bef
 
 **Rich editor component** — replaced the plain `<textarea>` with CodeMirror. Gains: proper undo/redo, Markdown syntax highlighting, better keyboard handling.
 
-**Wikilink `[[` autocomplete picker** — detects `[[` as a trigger and shows a filtered dropdown of note titles. Selecting a note inserts `[[uuid]]` directly, eliminating the authoring gap. `normaliseWikilinks` remains the fallback for links written in external editors.
+**Wikilink `[[` autocomplete picker** — detects `[[` as a trigger and shows a filtered dropdown of note titles. Selecting a note inserts a link to it, so a link written in the editor resolves immediately.
 
 ## v2 — Editor Experience
 
@@ -83,7 +83,7 @@ See [tech-debt.md](tech-debt.md) for a prioritised list of issues to address bef
 
 **Wikilink polish** — suppress the `[[` autocomplete picker when the cursor is inside a fenced code block, using `syntaxTree` from `@codemirror/language`.
 
-**Title-based wikilinks** — links are stored as `[[Title]]` (Obsidian syntax: `[[folder/Title]]` for non-unique titles, `[[Title|shown text]]`, `[[Title#Heading]]`) instead of `[[uuid]]`, so the vault's links work in other tools. Links are parsed by a markdown-it inline rule rather than a regex over rendered HTML. A bare title matching several notes renders as ambiguous instead of picking one. Renaming a note inside Lichra asks before rewriting the links that point to it. Existing `[[uuid]]` links are migrated on load.
+**Title-based wikilinks** — links are stored as `[[Title]]` (Obsidian syntax: `[[folder/Title]]` for non-unique titles, `[[Title|shown text]]`, `[[Title#Heading]]`) instead of `[[uuid]]`, so the vault's links work in other tools. Links are parsed by a markdown-it inline rule rather than a regex over rendered HTML. A bare title matching several notes renders as ambiguous instead of picking one. Renaming a note or folder, or creating a note that makes a bare link ambiguous, asks before rewriting the links affected. Existing `[[uuid]]` links are migrated on load.
 
 **Filesystem as source of truth (Tauri)** — the vault is plain Markdown plus folders. Title = file name; ids exist only in memory; `updatedAt` comes from the file's modified time; `_lichra.json` is removed and the note → file map is built by scanning. Lichra writes no frontmatter of its own and preserves frontmatter written by other tools. The GUI warns about titles that can't be file names or that collide within a folder. Dot-folders are skipped when scanning.
 

@@ -3,7 +3,7 @@
 ## v1.5 — Rich Editor (completed)
 
 - Replaced `<textarea>` with CodeMirror in `src/editor/Editor.tsx`
-- Added `[[` autocomplete picker inserting `[[uuid]]` directly via `src/editor/wikilinkCompletion.ts`
+- Added `[[` autocomplete picker via `src/editor/wikilinkCompletion.ts`
 - Fixed spurious `updateContent` calls on note switch (equality guard)
 - Fixed note-switch transactions leaking into undo history (`Transaction.addToHistory: false`)
 
@@ -49,7 +49,7 @@ Replace the single shared `EditorView` with a per-note `EditorState` model. This
 
 **Verify:** typing `[[` inside a code block does not open the picker; typing `[[` outside a code block still does.
 
-### Phase 3 — Title-based wikilinks
+### Phase 3 — Title-based wikilinks (completed)
 
 Links are stored on disk by title instead of by UUID, in the syntax Obsidian uses. Both storage modes (IndexedDB and Tauri) follow the same rules.
 

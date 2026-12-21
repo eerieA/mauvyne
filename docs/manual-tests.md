@@ -19,7 +19,7 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 
 ## 3. Note rename
 
-- Rename a note. Verify the sidebar title updates, the `.md` file on disk is renamed, and any wikilinks pointing to it still resolve (they store UUID, so they should be unaffected).
+- Rename a note. Verify the sidebar title updates and the `.md` file on disk is renamed. Links to it are covered in section 15.
 - Rename a note to the title of another note in the same folder, in different case (e.g. `alpha` for `Alpha`). Verify the duplicate-title warning is shown, the input stays open, and Escape cancels without renaming.
 - Rename a note to the title of a note in another folder. Verify the rename goes through.
 
@@ -34,7 +34,8 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 
 - Open any note and type `[[`. Verify the autocomplete picker appears immediately.
 - Type a few characters to filter — verify the list narrows to matching note titles.
-- Select a note from the picker (Enter or click). Verify the inserted text is `[[uuid]]` (not `[[Title]]`) and the preview immediately renders it as a blue wikilink with the note's display title.
+- Select a note from the picker (Enter or click). Verify the inserted text is `[[Title]]` and the preview immediately renders it as a blue wikilink showing that title.
+- Pick a note whose title another note in a different folder also has. Verify the inserted text is the folder path (`[[Folder/Title]]`), and that it renders as a link to the note you picked.
 - Press Escape while the picker is open — verify it dismisses without inserting anything.
 - Type `[[` inside a fenced code block (` ``` ` ... ` ``` `). Verify the picker does **not** appear.
 
@@ -91,6 +92,7 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 - Run `npm run dev` and open in browser.
 - Create folders and notes, verify they persist across page reload (IndexedDB).
 - Confirm wikilinks, autocomplete, search, and delete all work as in desktop mode.
+- Run section 15 as well. It is storage-agnostic.
 
 ## 13. Storage errors
 
@@ -102,3 +104,14 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 - Start Lichra with an existing vault. Verify notes and folders load, and that editing, creating, renaming and deleting notes and folders still work.
 - Close Lichra, move `%APPDATA%\dev.lichra.app\lichra-prefs.json` somewhere safe, and start Lichra. Pick a vault folder in the dialog. Verify it loads and a new note saves to disk. Close Lichra, start it again, and verify the same vault opens without the dialog. Put the original prefs file back afterwards.
 - With Lichra open (`npm run tauri dev`), run `await window.__TAURI_INTERNALS__.invoke('plugin:fs|exists', { path: 'C:\\Windows' })` in the dev tools console. Verify it prints `Uncaught forbidden path: C:\Windows, ...` (the console calls it uncaught because nothing catches the rejection). The same call with a path inside the vault prints `true`.
+
+## 15. Link updates after rename or creation
+
+- Have a note `Target`, and two notes that link to it, one open in a tab. Rename `Target` in the sidebar. Verify a prompt reads "Update N links in M notes?" with the right counts.
+- Choose **Leave them**. Verify the prompt closes and no linking note changed (the links now show as missing in the preview).
+- Rename it back, rename it again, and choose **Update**. Verify the preview of the open note re-renders with the new title without a reload, and that typing in that note does not bring the old links back. Verify the other linking note shows the new links when opened.
+- Create `Work/Plan` and a note linking to `[[Work/Plan]]`. Rename the folder `Work` by double-clicking its name, then again through right-click and **Rename**. Verify the prompt appears, and **Update** changes the link to the new folder path.
+- Rename a folder to a sibling folder's name, in a different case. Verify the warning "A folder here already has this name" shows and the input stays open.
+- Start renaming a note, then a folder, type a different name and press Escape. Verify the old name stays. Press Enter on a valid name and verify it renames once.
+- Rename a note that nothing links to. Verify no prompt appears.
+- With `[[Untitled]]` in a note and an `Untitled` note in a subfolder, create a new note at the root. Verify the prompt appears, and **Update** rewrites the link to `[[Folder/Untitled]]`.
