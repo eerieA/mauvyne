@@ -151,6 +151,26 @@ describe('createNotesStore save scheduling', () => {
     expect(store.renameNote('a', 'ALPHA')).toBe(true)
   })
 
+  it('refuses a folder create or rename to a sibling folder name, ignoring case', async () => {
+    const { adapter } = recordingAdapter([], [folder('p', 'Projects'), folder('a', 'Archive')])
+    const store = createNotesStore(adapter)
+    await store.load()
+
+    expect(store.createFolder('projects', null)).toBeUndefined()
+    expect(store.folders).toHaveLength(2)
+    expect(store.renameFolder('a', 'PROJECTS')).toBe(false)
+    expect(store.getFolderById('a')!.name).toBe('Archive')
+  })
+
+  it('allows a folder name used under another parent, or a case-only folder rename', async () => {
+    const { adapter } = recordingAdapter([], [folder('p', 'Projects'), folder('c', 'Child', 'p')])
+    const store = createNotesStore(adapter)
+    await store.load()
+
+    expect(store.createFolder('Child', null)).toBeDefined()
+    expect(store.renameFolder('p', 'PROJECTS')).toBe(true)
+  })
+
   function failingAdapter(notes: Note[]): StorageAdapter {
     const fail = async () => { throw new Error('disk full') }
     return { loadAll: async () => ({ notes, folders: [] }), saveNote: fail, deleteNote: fail, saveFolder: fail, deleteFolder: fail }

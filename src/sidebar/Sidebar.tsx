@@ -20,11 +20,8 @@ const Sidebar: Component<Props> = (props) => {
   const [folderDraft, setFolderDraft] = createSignal('')
 
   const isDuplicateFolderName = createMemo(() => {
-    const name = folderDraft().trim().toLowerCase()
-    if (!name) return false
-    return props.store.folders.some(
-      (f) => f.parentId === selectedFolderId() && f.name.toLowerCase() === name
-    )
+    const name = folderDraft().trim()
+    return name !== '' && props.store.isFolderNameTaken(selectedFolderId(), name)
   })
   const [openFolderIds, setOpenFolderIds] = createSignal<Set<string>>(new Set())
 
@@ -97,10 +94,10 @@ const Sidebar: Component<Props> = (props) => {
   function commitNewFolder() {
     const name = folderDraft().trim()
     if (!name) { setNewFolder(false); return }
-    if (isDuplicateFolderName()) return  // keep input open, warning is shown
+    const folder = props.store.createFolder(name, selectedFolderId())
+    if (!folder) return  // keep input open, warning is shown
     setFolderDraft('')
     setNewFolder(false)
-    const folder = props.store.createFolder(name, selectedFolderId())
     setSelectedFolderId(folder.id)
     setOpenFolderIds((prev) => new Set([...prev, folder.id]))
   }

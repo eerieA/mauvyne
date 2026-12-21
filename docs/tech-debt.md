@@ -26,6 +26,7 @@
 | 20 | Failed storage writes became unhandled rejections while the UI showed the change as saved, and a failed vault load left the app on "Loading…" | Every store write goes through `track()`, which shows the failure in a dismissible banner; a load failure shows its error (`notes.ts`, `App.tsx`) |
 | 21 | A corrupt `_lichra.json` was read as an empty index, so notes in subfolders moved to the vault root on their next save and the folder list was overwritten | `readIndex` throws instead, and the app shows the error without touching the vault (`storage-tauri.ts`) |
 | 22 | The fs capability allowed the webview to read and write anywhere on disk | The capability allows no paths; the folder dialog allows the vault it picks, and Rust setup allows the saved vault at launch (`default.json`, `lib.rs`, `storage-tauri.ts`) |
+| 23 | Only the new-folder input refused a sibling folder's name, so the store let two sibling folders share one directory, and a path-qualified link could match both | `createFolder` and `renameFolder` refuse a sibling's name, compared ignoring case (`notes.ts`) |
 
 ## Open
 

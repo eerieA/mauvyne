@@ -191,7 +191,14 @@ export function createNotesStore(adapter: StorageAdapter) {
     return note
   }
 
-  function createFolder(name: string, parentId: string | null): Folder {
+  // A folder is a directory on disk, so sibling folder names must differ like note titles do.
+  function isFolderNameTaken(parentId: string | null, name: string, exceptId?: string): boolean {
+    return folders.some((f) => f.parentId === parentId && f.id !== exceptId && sameTitle(f.name, name))
+  }
+
+  // Returns undefined, changing nothing, when a sibling folder already has the name.
+  function createFolder(name: string, parentId: string | null): Folder | undefined {
+    if (isFolderNameTaken(parentId, name)) return undefined
     const folder: Folder = { id: crypto.randomUUID(), name, parentId }
     setFolders(produce((fs) => fs.push(folder)))
     addFolderToIndex(folder)
@@ -231,9 +238,10 @@ export function createNotesStore(adapter: StorageAdapter) {
     return true
   }
 
-  function renameFolder(id: string, name: string) {
+  // Returns false, changing nothing, when a sibling folder already has the name.
+  function renameFolder(id: string, name: string): boolean {
     const existing = folders.find((f) => f.id === id)
-    if (!existing) return
+    if (!existing || isFolderNameTaken(existing.parentId, name, id)) return false
     withIndexRollback(() => {
       removeFolderFromIndex({ ...existing })
       setFolders(
@@ -244,6 +252,7 @@ export function createNotesStore(adapter: StorageAdapter) {
       addFolderToIndex({ ...updated })
       track(`Could not rename folder to "${name}"`, adapter.saveFolder({ ...updated }))
     })
+    return true
   }
 
   async function deleteNote(id: string) {
@@ -311,6 +320,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     getNotesInFolder,
     getFolderById,
     isTitleTaken,
+    isFolderNameTaken,
     createNote,
     createFolder,
     updateContent,
