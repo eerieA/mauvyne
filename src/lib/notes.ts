@@ -28,7 +28,7 @@ export interface VersionPrompt {
 
 // ── Children map index ─────────────────────────────────────────────────────
 // Keyed by parentId (null = root). O(1) lookup for sidebar rendering.
-// Never persisted — always derived from the store and updated incrementally.
+// Never persisted - always derived from the store and updated incrementally.
 
 type ChildFolders = Map<string | null, Folder[]>
 type FolderNotes  = Map<string | null, Note[]>
@@ -60,7 +60,7 @@ export function createNotesStore(adapter: StorageAdapter) {
   const [folders, setFolders] = createStore<Folder[]>([])
   const [currentId, setCurrentId] = createSignal<string | null>(null)
 
-  // Children maps — plain signals so components can track them
+  // Children maps - plain signals so components can track them
   const [childFolders, setChildFolders] = createSignal<ChildFolders>(new Map())
   const [folderNotes, setFolderNotes] = createSignal<FolderNotes>(new Map())
 

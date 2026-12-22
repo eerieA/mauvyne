@@ -326,7 +326,7 @@ function Workspace(props: WorkspaceProps) {
         <div class="editor-breadcrumb">
           {breadcrumb()}<span class="breadcrumb-title">{store.currentNote()?.title ?? ''}</span>
           <Show when={openTabIds().length > 0 && store.currentId() !== null && !openTabIds().includes(store.currentId()!)}>
-            <button class="breadcrumb-pin" title="Not opened as a tab — click to open" onClick={() => openTab(store.currentId()!)}>
+            <button class="breadcrumb-pin" title="Not opened as a tab - click to open" onClick={() => openTab(store.currentId()!)}>
               <img src={pinIcon} width="13" height="13" alt="pin" />
             </button>
           </Show>
