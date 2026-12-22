@@ -21,6 +21,75 @@ Tests live in `src/lib/__tests__/`. See `docs/manual-tests.md` for the manual te
 | Storage (desktop) | Tauri filesystem API |
 | Desktop shell | Tauri 2 |
 
+## Component map
+
+The main arrows show who uses what, labelled with what passes along them. Green is stored data, and the dashed box is outside Lichra. Paths are under `src/` unless they say otherwise.
+
+```mermaid
+flowchart TD
+    subgraph UI["User interface"]
+        App["<b>App shell</b><br/>App.tsx<br/>Picks the storage,<br/>builds the store,<br/>lays out the window"]
+        Sidebar["<b>Sidebar</b><br/>sidebar/<br/>Search, folder tree"]
+        Editor["<b>Editor</b><br/>editor/<br/>CodeMirror, tabs,<br/>link picker.<br/>Never touches the store"]
+        Preview["<b>Preview</b><br/>preview/<br/>Shows HTML,<br/>draws Mermaid.<br/>Never touches the store"]
+    end
+
+    subgraph Core["State and rules"]
+        Render["<b>Renderer</b><br/>lib/markdown.ts<br/>Markdown to HTML"]
+        Store["<b>Notes store</b><br/>lib/notes.ts<br/>All notes and folders,<br/>in memory.<br/>Decides when to save"]
+        Pure["<b>Pure rules</b><br/>lib/wikilinks.ts<br/>lib/titles.ts<br/>lib/folderPaths.ts<br/>No I/O"]
+    end
+
+    subgraph Storage["Storage"]
+        Port{{"<b>StorageAdapter</b><br/>lib/storage.ts<br/>The store knows only this,<br/>not which adapter it has"}}
+        TauriA["<b>Desktop adapter</b><br/>lib/storage-tauri.ts<br/>Notes to files and back"]
+        IdbA["<b>Browser adapter</b><br/>lib/storage-indexeddb.ts"]
+    end
+
+    subgraph Rust["Tauri (Rust), desktop only"]
+        Plugins["<b>Plugins</b><br/>fs, dialog, store"]
+        VaultRs["<b>Vault commands</b><br/>src-tauri/src/vault.rs<br/>Only paths inside the vault"]
+    end
+
+    Vault[("<b>Vault folder</b><br/>.md files,<br/>the source of truth")]
+    Prefs[("<b>Preferences</b><br/>lichra-prefs.json")]
+    Trash[("<b>OS trash</b>")]
+    IDB[("<b>IndexedDB</b>")]
+    Others(["<b>Other tools</b><br/>Obsidian, VS Code, git"])
+
+    App -->|note text| Render
+    App -->|edits| Store
+    App --> Sidebar
+    App <-->|note, typed text| Editor
+    App <-->|HTML, clicks| Preview
+    Sidebar -->|create, rename,<br/>delete, open| Store
+    Render --> Pure
+    Store --> Pure
+    Store -->|load, save, delete| Port
+    Port -. implemented by .-> TauriA
+    Port -. implemented by .-> IdbA
+    TauriA -->|outside changes| Store
+    TauriA --> Plugins
+    TauriA --> VaultRs
+    IdbA --> IDB
+    Plugins <-->|read, write, watch| Vault
+    Plugins <-->|vault path| Prefs
+    VaultRs -->|count files| Vault
+    VaultRs -->|deleted items| Trash
+    Others <-->|read, edit, rename| Vault
+
+    classDef part fill:#eef1fb,stroke:#7a86b8,color:#1c2233
+    classDef data fill:#e3f3ea,stroke:#5f9c7b,color:#1c2233
+    classDef outside fill:#f1f1f1,stroke:#888,color:#1c2233,stroke-dasharray:4 3
+    class App,Sidebar,Editor,Preview,Render,Pure,TauriA,IdbA,Plugins,VaultRs part
+    class Vault,Prefs,Trash,IDB data
+    class Others outside
+    style Store fill:#3355dd,stroke:#2440b0,color:#fff
+    style Port fill:#ffe9b3,stroke:#c79a2e,color:#1c2233
+```
+
+The pure rules are used in more places than the arrows show, including the adapters and the sidebar.
+
 ## Data model
 
 ```
