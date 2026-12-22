@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'solid-js/web'
-import type { StorageAdapter } from '../storage'
+import type { OutsideChanges } from '../storage'
+import type { VaultAdapter } from '../storage-tauri'
 
 // Two vaults of one note each, and a log of the calls whose order matters
 const tauri = vi.hoisted(() => ({
@@ -12,6 +13,8 @@ const tauri = vi.hoisted(() => ({
   readOnly: false,
   rememberFails: false,
   requestClose: undefined as (() => void) | undefined,
+  watchFails: false,
+  watching: new Map<string, (changes: OutsideChanges) => Set<string>>(),
 }))
 
 // Closes the window by itself unless the handler prevents it, as Tauri does
@@ -39,7 +42,12 @@ vi.mock('../storage-tauri', () => ({
     if (tauri.rememberFails) throw new Error('disk full')
     tauri.log.push(`remember ${path}`)
   },
-  createTauriAdapter: (vault: string): StorageAdapter => ({
+  createTauriAdapter: (vault: string): VaultAdapter => ({
+    watch: async (apply) => {
+      if (tauri.watchFails) throw new Error('not supported')
+      tauri.watching.set(vault, apply)
+      return () => { tauri.watching.delete(vault) }
+    },
     loadAll: async () => {
       tauri.log.push(`load ${vault}`)
       if (tauri.unreadable.has(vault)) throw new Error('unreadable')
@@ -92,7 +100,8 @@ beforeEach(() => {
   Object.assign(window, { __TAURI_INTERNALS__: {} })
   Element.prototype.scrollIntoView = () => {}
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  Object.assign(tauri, { saved: '/old', picked: '/new', readOnly: false, rememberFails: false })
+  Object.assign(tauri, { saved: '/old', picked: '/new', readOnly: false, rememberFails: false, watchFails: false })
+  tauri.watching.clear()
   tauri.unreadable.clear()
 })
 
@@ -190,6 +199,53 @@ describe('changing the vault', () => {
     dispose = render(() => <Sidebar store={store} onOpenTab={() => {}} vaultPath={null} onChangeVault={() => {}} />, document.body)
     expect(button('+ Note')).toBeDefined()
     expect(button('Change vault')).toBeUndefined()
+  })
+})
+
+describe('watching the vault', () => {
+  const editOutside = () => tauri.watching.get('/old')!({
+    addedNotes: [], addedFolders: [], removedNotes: [], removedFolders: [],
+    changedNotes: [{ id: '/old-id', known: '', stored: 'theirs' }],
+  })
+
+  it('watches only the open vault', async () => {
+    await start()
+    expect([...tauri.watching.keys()]).toEqual(['/old'])
+    button('Change vault')!.click()
+    await vi.waitFor(() => expect(text()).toContain('Note in /new'))
+    await settled()
+    expect([...tauri.watching.keys()]).toEqual(['/new'])
+  })
+
+  it('keeps watching the open vault when another cannot be loaded', async () => {
+    await start()
+    tauri.unreadable.add('/new')
+    button('Change vault')!.click()
+    await vi.waitFor(() => expect(banner()).toContain('Could not change vault'))
+    expect([...tauri.watching.keys()]).toEqual(['/old'])
+  })
+
+  it('opens a vault that cannot be watched, and says so', async () => {
+    tauri.watchFails = true
+    await start()
+    expect(banner()).toBe('Changes made outside Lichra will not show until it restarts: not supported')
+  })
+
+  it.each([
+    ['Keep my version', 'mine'],
+    ['Use the version on disk', 'theirs'],
+  ])('blocks edits and asks when both sides changed: %s', async (choice, kept) => {
+    await start()
+    type('mine')
+    editOutside()
+    expect(text()).toContain('Which version of "Note in /old" do you want to keep?')
+    expect(blocked()).toBe(true)
+
+    button(choice)!.click()
+    expect(text()).not.toContain('Which version')
+    expect(blocked()).toBe(false)
+    expect(document.querySelector('textarea')!.value).toBe(kept)
+    await vi.waitFor(() => expect(tauri.log).toContain(`save /old: ${kept}`))
   })
 })
 

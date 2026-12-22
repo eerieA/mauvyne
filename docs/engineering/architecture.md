@@ -61,6 +61,17 @@ The app identifier `dev.lichra.app` is set in `src-tauri/tauri.conf.json`. The r
 
 The screen shown when a vault can't be opened offers the same picker. A folder picked in the dialog stays accessible to the webview until Lichra closes, even after changing to another vault.
 
+### Changes made outside Lichra (desktop)
+
+The Tauri adapter remembers each note's text as it last read or wrote it, and compares that with the disk in two places:
+
+- **On watcher events:** `watch` in `src/lib/storage-tauri.ts` lists the vault again, reads the notes the events point to, and passes the differences to `applyOutsideChanges` in `src/lib/notes.ts`. The events of Lichra's own saves show no difference, so they need no special handling.
+- **Before a save:** a file can change before its event arrives. If the text on disk isn't the remembered text and the note was edited in Lichra too, the save is refused with `ChangedOutsideError`.
+
+Both run in the adapter's queue, so neither sees a half-finished save. When both sides changed a note, the user chooses which version to keep, and editing is blocked until then. A note deleted outside while it has unsaved text stays, and saving writes its file again.
+
+A folder that can't be watched still opens, with a message that outside changes won't show. The save check works without the watcher.
+
 ### Closing the window (desktop)
 
 `saveAndClose` in `src/App.tsx` holds the window open, blocks editing, and saves everything before closing. If something can't be saved, the user chooses between keeping the window open and closing without it. The webview closes the window itself, which is why the capability includes `core:window:allow-destroy`.
@@ -87,7 +98,7 @@ See [tech-debt.md](tech-debt.md) for a prioritised list of issues to address bef
 
 **Config to change vault (Tauri)**: change the vault folder from the sidebar (see *Vault path persistence* above).
 
-**File watcher (Tauri)**: detect external edits, creates, and deletes of `.md` files and update the store. Needs the `watch` feature on `tauri-plugin-fs` and the watch permission in `src-tauri/capabilities/default.json`. Events caused by Lichra's own writes are ignored. An external edit to a note with unsaved changes asks which version to keep.
+**File watcher (Tauri)**: show external edits, creates, and deletes while Lichra is open (see *Changes made outside Lichra* above).
 
 **Outside-rename detection (Tauri)**: `.lichra/renames.json` in the vault caches each note's relative path and content hash (kept in the vault rather than app data so Lichra stays portable). At startup, a vanished path whose hash uniquely matches a new file is treated as a rename, and Lichra asks whether to update the links pointing to it. While running, watcher rename events trigger the same prompt. No match or several matches → no guess, links stay missing. The cache is disposable: deleting it only loses detection of renames made since Lichra last ran.
 

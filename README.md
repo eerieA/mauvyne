@@ -11,6 +11,7 @@ A fast, local-first Markdown workspace. Write and link notes with immediate visu
 - **Mermaid diagrams**: fenced ` ```mermaid ` blocks render as SVG diagrams
 - **Title search**: real-time filter by note title in the sidebar; double-click a result to reveal it in the folder tree
 - **Auto-save**: debounced at 300ms after last keystroke; on desktop, closing the window saves first
+- **Outside edits** (desktop): changes made to the vault by other tools show up while Lichra is open; if a note also has unsaved changes in Lichra, it asks which version to keep
 - **Inline rename**: double-click any note to rename it in place; warns if the title is taken or can't be a file name
 - **Safe delete**: two-click confirmation on note and folder deletion, which says how many files Lichra doesn't show are in a folder; on desktop, deleted items go to the OS trash
 - **Editor breadcrumb**: shows the current note's folder path above the editor

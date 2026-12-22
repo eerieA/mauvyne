@@ -9,7 +9,7 @@ import { createNotesStore, type NotesStore } from './lib/notes'
 import { folderChain } from './lib/folderPaths'
 import { linkIndex } from './lib/wikilinks'
 import { createIndexedDBAdapter } from './lib/storage-indexeddb'
-import type { Folder, Note, StorageAdapter } from './lib/storage'
+import type { Folder, Note } from './lib/storage'
 
 const DEBOUNCE_MS = 75
 const LARGE_NOTE_THRESHOLD = 50_000
@@ -23,12 +23,33 @@ const tauriWindow = () => import('@tauri-apps/api/window')
 interface OpenVault {
   store: NotesStore
   path: string | null  // null in browser mode
+  stopWatching: () => void
 }
 
-async function openStorage(adapter: StorageAdapter, path: string | null): Promise<OpenVault> {
-  const store = createNotesStore(adapter)
+async function openBrowserStorage(): Promise<OpenVault> {
+  const store = createNotesStore(await createIndexedDBAdapter())
   await store.load()
-  return { store, path }
+  return { store, path: null, stopWatching: () => {} }
+}
+
+async function openFolder(path: string): Promise<OpenVault> {
+  const { createTauriAdapter } = await tauriStorage()
+  const adapter = createTauriAdapter(path)
+  const store = createNotesStore(adapter)
+  const stopWatching = await adapter
+    .watch(store.applyOutsideChanges, (e) => store.reportError('Could not read changes made outside Lichra', e))
+    .catch((e) => {
+      // The vault is still usable, e.g. on a network drive that can't be watched
+      store.reportError('Changes made outside Lichra will not show until it restarts', e)
+      return () => {}
+    })
+  try {
+    await store.load()
+  } catch (e) {
+    stopWatching()
+    throw e
+  }
+  return { store, path, stopWatching }
 }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -42,8 +63,9 @@ export default function App() {
   const [closeProblem, setCloseProblem] = createSignal<string>()
 
   async function openVaultAt(path: string) {
-    const { createTauriAdapter } = await tauriStorage()
-    setVault(await openStorage(createTauriAdapter(path), path))
+    const opened = await openFolder(path)
+    vault()?.stopWatching()
+    setVault(opened)
   }
 
   async function openChosenVault(path: string) {
@@ -55,7 +77,7 @@ export default function App() {
 
   async function openAtLaunch() {
     if (!isTauri()) {
-      setVault(await openStorage(await createIndexedDBAdapter(), null))
+      setVault(await openBrowserStorage())
       return
     }
     const { savedVaultPath, pickVaultPath } = await tauriStorage()
@@ -85,6 +107,9 @@ export default function App() {
       setChanging(false)
     }
   }
+
+  // Edits stop until the user chooses, so no key typed into the editor can answer the question
+  const versionPrompt = () => vault()?.store.versionPrompt()
 
   async function destroyWindow() {
     try {
@@ -154,10 +179,24 @@ export default function App() {
       }
     >
       {(open) => (
-        <Workspace store={open.store} vaultPath={open.path} blocked={changing() || closing()} onChangeVault={changeVault} />
+        <Workspace store={open.store} vaultPath={open.path} blocked={changing() || closing() || !!versionPrompt()} onChangeVault={changeVault} />
       )}
     </Show>
-    {/* Outside the Workspace, which is blocked while this shows */}
+    {/* Both questions are outside the Workspace, which is blocked while they show. The second covers the first. */}
+    <Show when={versionPrompt()}>
+      {(prompt) => (
+        <div class="modal-backdrop">
+          <div class="modal" role="alertdialog" aria-labelledby="version-prompt-title">
+            <p id="version-prompt-title">Which version of "{prompt().title}" do you want to keep?</p>
+            <p class="modal-detail">It was changed outside Lichra while it had unsaved changes here. The version you don't keep is lost.</p>
+            <div class="modal-actions">
+              <button onClick={() => prompt().useStored()}>Use the version on disk</button>
+              <button onClick={() => prompt().keepMine()}>Keep my version</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </Show>
     <Show when={closeProblem()}>
       {(problem) => (
         <div class="modal-backdrop">
@@ -179,7 +218,7 @@ export default function App() {
 interface WorkspaceProps {
   store: NotesStore
   vaultPath: string | null
-  blocked: boolean  // no edits, while the vault is changing or the window is closing
+  blocked: boolean  // no edits, while the vault is changing, the window is closing or App asks something
   onChangeVault: () => void
 }
 

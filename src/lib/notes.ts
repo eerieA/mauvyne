@@ -1,7 +1,7 @@
 import { batch, createSignal } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
-import type { Note, Folder, StorageAdapter } from './storage'
-import { folderIdsWithin } from './folderPaths'
+import { ChangedOutsideError, type Note, type Folder, type OutsideChanges, type StorageAdapter } from './storage'
+import { folderChain, folderIdsWithin } from './folderPaths'
 import { linkIndex, planLinkUpdates, type LinkIndex } from './wikilinks'
 import { freeTitle, isSkippedFolder, nameProblem, sameTitle } from './titles'
 
@@ -13,6 +13,14 @@ export interface LinkPrompt {
   notes: number
   accept(): void
   dismiss(): void
+}
+
+// A question the store has asked the user: which text to keep for a note that was changed both
+// in Lichra and outside it.
+export interface VersionPrompt {
+  title: string
+  keepMine(): void
+  useStored(): void
 }
 
 // ── Children map index ─────────────────────────────────────────────────────
@@ -59,14 +67,18 @@ export function createNotesStore(adapter: StorageAdapter) {
   // One pending save per note, so editing note B doesn't cancel note A's save
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
-  // Writes storage has not answered yet
-  const writes = new Set<Promise<boolean>>()
+  // Writes storage has not answered yet, with the id of the note or folder each is for
+  const writes = new Map<Promise<boolean>, string>()
+  const isWriting = (id: string) => [...writes.values()].includes(id)
 
   // Notes whose last save failed, so their text is only in memory
   const failedSaves = new Set<string>()
 
   // Set when a rename or a new note leaves links that need rewriting, until the user answers
   const [linkPrompt, setLinkPrompt] = createSignal<LinkPrompt | null>(null)
+
+  // The stored text of each note the user must choose a version of, until they do
+  const [conflicts, setConflicts] = createSignal<ReadonlyMap<string, string>>(new Map())
 
   // The latest storage failure, shown to the user until dismissed
   const [storageError, setStorageError] = createSignal<string | null>(null)
@@ -79,25 +91,26 @@ export function createNotesStore(adapter: StorageAdapter) {
   // Every adapter write goes through here, so a failed write is reported
   // instead of lost. The returned promise never rejects, so callers need not await it: it
   // resolves to whether the write succeeded.
-  function track(action: string, write: Promise<unknown>): Promise<boolean> {
+  function track(id: string, action: string, write: Promise<unknown>): Promise<boolean> {
     const settled = write.then(
       () => true,
       (e) => {
-        reportError(action, e)
+        if (e instanceof ChangedOutsideError) askWhichVersion(e.noteId, e.stored)
+        else reportError(action, e)
         return false
       },
     )
-    writes.add(settled)
+    writes.set(settled, id)
     settled.then(() => writes.delete(settled))
     return settled
   }
 
-  function saveNow(id: string, action = 'save') {
+  function saveNow(id: string, action = 'save', replacing?: string) {
     clearTimeout(saveTimers.get(id))
     saveTimers.delete(id)
     const note = notes.find((n) => n.id === id)
     if (!note) return
-    track(`Could not ${action} "${note.title}"`, adapter.saveNote({ ...note })).then((saved) => {
+    track(id, `Could not ${action} "${note.title}"`, adapter.saveNote({ ...note }, replacing)).then((saved) => {
       if (saved) failedSaves.delete(id)
       else failedSaves.add(id)
     })
@@ -110,10 +123,87 @@ export function createNotesStore(adapter: StorageAdapter) {
     for (const id of failedSaves) saveNow(id)
     while (saveTimers.size > 0 || writes.size > 0) {
       for (const id of [...saveTimers.keys()]) saveNow(id)
-      const results = await Promise.all(writes)
+      const results = await Promise.all(writes.keys())
       if (results.includes(false)) allSaved = false
     }
-    if (!allSaved) throw new Error(storageError() ?? 'Some notes could not be saved')
+    if (allSaved) return
+    const undecided = versionPrompt()
+    if (undecided) throw new Error(`"${undecided.title}" was changed outside Lichra, and you haven't chosen which version to keep`)
+    throw new Error(storageError() ?? 'Some notes could not be saved')
+  }
+
+  // ── Changes made outside Lichra ──────────────────────────────────────────
+
+  function askWhichVersion(id: string, stored: string) {
+    const note = getNoteById(id)
+    if (!note || note.content === stored) return
+    setConflicts((prev) => new Map(prev).set(id, stored))
+  }
+
+  function settleConflict(id: string) {
+    setConflicts((prev) => new Map([...prev].filter(([other]) => other !== id)))
+  }
+
+  function versionPrompt(): VersionPrompt | null {
+    const [first] = conflicts()
+    if (!first) return null
+    const [id, stored] = first
+    return {
+      title: getNoteById(id)?.title ?? '',
+      keepMine() {
+        settleConflict(id)
+        saveNow(id, 'save', stored)
+      },
+      useStored() {
+        settleConflict(id)
+        setContent(id, stored)
+        saveNow(id)  // writes nothing, but tells storage the note now has this text
+      },
+    }
+  }
+
+  // Brings the store in line with storage, except for notes with unsaved text. Those stay: the
+  // user is asked about a changed one, and saving writes a removed one again. Returns the ids
+  // of the notes and folders left as they were.
+  function applyOutsideChanges(changes: OutsideChanges): Set<string> {
+    const left = new Set<string>()
+    batch(() => {
+      for (const { id, known, stored } of changes.changedNotes) {
+        const note = getNoteById(id)
+        if (!note || note.content === stored) continue
+        if (note.content === known) {
+          setContent(id, stored)
+          if (isWriting(id)) scheduleSave(id)  // that write may hold older text
+        } else {
+          left.add(id)
+          askWhichVersion(id, stored)
+        }
+      }
+
+      const { addedNotes, addedFolders, removedNotes, removedFolders } = changes
+      if (addedNotes.length + addedFolders.length + removedNotes.length + removedFolders.length === 0) return
+
+      const goneNotes = new Set<string>()
+      for (const { id, known } of removedNotes) {
+        const note = getNoteById(id)
+        if (note && (note.content !== known || isWriting(id))) left.add(id)
+        else goneNotes.add(id)
+      }
+      // A folder stays while anything in it does
+      const goneFolders = new Set(removedFolders.filter((id) => !isWriting(id)))
+      const staying = [
+        ...notes.filter((n) => !goneNotes.has(n.id)).map((n) => n.folderId),
+        ...folders.filter((f) => !goneFolders.has(f.id)).map((f) => f.id),
+      ]
+      for (const folderId of staying) for (const f of folderChain(folderId, getFolderById)) goneFolders.delete(f.id)
+      for (const id of removedFolders) if (!goneFolders.has(id)) left.add(id)
+
+      // Copies, because the store changes its own in place
+      setNotes((ns) => [...ns, ...addedNotes.map((n) => ({ ...n }))])
+      setFolders((fs) => [...fs, ...addedFolders.map((f) => ({ ...f }))])
+      takeOut(goneNotes, goneFolders)
+    })
+    return left
   }
 
   // ── Index maintenance ────────────────────────────────────────────────────
@@ -290,7 +380,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     const folder: Folder = { id: crypto.randomUUID(), name, parentId }
     setFolders(produce((fs) => fs.push(folder)))
     addFolderToIndex(folder)
-    track(`Could not create folder "${folder.name}"`, adapter.saveFolder({ ...folder })).then((saved) => {
+    track(folder.id, `Could not create folder "${folder.name}"`, adapter.saveFolder({ ...folder })).then((saved) => {
       if (saved) return
       removeFolderFromIndex(folder)
       setFolders((fs) => fs.filter((f) => f.id !== folder.id))
@@ -301,15 +391,19 @@ export function createNotesStore(adapter: StorageAdapter) {
   function updateContent(id: string, content: string) {
     const existing = notes.find((n) => n.id === id)
     if (!existing || content === existing.content) return
+    setContent(id, content)
+    scheduleSave(id)
+  }
+
+  function setContent(id: string, content: string) {
     withIndexRollback(() => {
-      removeNoteFromIndex({ ...existing })
+      removeNoteFromIndex({ ...getNoteById(id)! })
       setNotes(
         (n) => n.id === id,
         produce((n) => { n.content = content; n.updatedAt = Date.now() })
       )
       const updated = notes.find((n) => n.id === id)!
       addNoteToIndex({ ...updated })
-      scheduleSave(id)
     })
   }
 
@@ -332,7 +426,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     const before = currentLinks()
     const oldTitle = existing.title
     setNoteTitle(id, title)
-    const saving = track(`Could not rename note to "${title}"`, adapter.saveNote({ ...existing }))
+    const saving = track(id, `Could not rename note to "${title}"`, adapter.saveNote({ ...existing }))
     const prompt = offerLinkUpdate(before)
     saving.then((saved) => {
       if (saved || getNoteById(id)?.title !== title) return
@@ -361,7 +455,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     const before = currentLinks()
     const oldName = existing.name
     setFolderName(id, name)
-    const saving = track(`Could not rename folder to "${name}"`, adapter.saveFolder({ ...existing }))
+    const saving = track(id, `Could not rename folder to "${name}"`, adapter.saveFolder({ ...existing }))
     const prompt = offerLinkUpdate(before)
     saving.then((saved) => {
       if (saved || getFolderById(id)?.name !== name) return
@@ -403,7 +497,7 @@ export function createNotesStore(adapter: StorageAdapter) {
   async function deleteNote(id: string) {
     const title = getNoteById(id)?.title ?? id
     const putBack = takeOut(new Set([id]), new Set())
-    if (!(await track(`Could not delete "${title}"`, adapter.deleteNote(id)))) putBack()
+    if (!(await track(id, `Could not delete "${title}"`, adapter.deleteNote(id)))) putBack()
   }
 
   // Deletes the folder with everything in it.
@@ -412,7 +506,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     const folderIds = folderIdsWithin(id, folders)
     const noteIds = notes.filter((n) => n.folderId !== null && folderIds.has(n.folderId)).map((n) => n.id)
     const putBack = takeOut(new Set(noteIds), folderIds)
-    if (!(await track(`Could not delete folder "${name}"`, adapter.deleteFolder(id)))) putBack()
+    if (!(await track(id, `Could not delete folder "${name}"`, adapter.deleteFolder(id)))) putBack()
   }
 
   // How many files deleting the folder would delete that Lichra doesn't show, or null, with the
@@ -467,6 +561,8 @@ export function createNotesStore(adapter: StorageAdapter) {
     getNoteById,
     navigateToNote,
     linkPrompt,
+    versionPrompt,
+    applyOutsideChanges,
     load,
     flush,
     storageError,

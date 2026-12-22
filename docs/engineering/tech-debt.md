@@ -38,6 +38,7 @@
 | 32 | Deletes on desktop were permanent, and a folder's went through without a word about files in it that Lichra doesn't show | Deletes go to the OS trash, and the confirmation says how many such files there are (`vault.rs`, `FolderTree.tsx`) |
 | 33 | A note or folder left the sidebar even when deleting it failed, and came back on the next load | The store puts it back when storage refuses the delete (`notes.ts`) |
 | 34 | Text typed within 300 ms of closing the desktop window was lost | The window closes only after the store has saved everything (`App.tsx`) |
+| 35 | An edit made outside Lichra to an open vault was invisible until restart, and Lichra's next save of that note overwrote it | The vault is watched, and a save checks that the file still has the text Lichra last saw (`storage-tauri.ts`) |
 
 ## Open
 

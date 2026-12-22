@@ -128,8 +128,8 @@ Use a scratch vault, and a text editor that shows line endings (e.g. VS Code).
 - Create a note and type in it. Verify the file holds exactly the text you typed, and that no `_lichra.json` or `.lichra-tmp` file is in the vault.
 - Close Lichra. In the file manager, rename one note, move another into a different folder, and create an empty folder. Start Lichra and verify all three show up.
 - Create `Tagged.md` in VS Code with CRLF line endings, starting with a frontmatter block that has `id`, `title`, `updatedAt` and `tags`. Restart Lichra and verify the note is titled `Tagged` and the editor shows only the text below the block. Edit the note and verify the block and the CRLF line endings are unchanged on disk.
-- With Lichra open, create `Taken.md` in the file manager, then rename a note to `taken` in Lichra. Verify the banner says the name already exists on disk, the old title comes back, and both files are unchanged. Then edit the note and verify the edit is saved.
-- Do the same with a folder: create one named `TakenFolder` outside Lichra, then try to rename a folder to it and to create a folder with that name. Verify both are refused and no extra folder stays in the sidebar.
+- With Lichra open, create `Taken.md` in the file manager and wait until it shows in the sidebar, then rename another note to `taken` in Lichra. Verify a warning says the title is taken, and both files are unchanged.
+- Do the same with a folder: create one named `TakenFolder` outside Lichra, then try to rename a folder to it and to create a folder with that name. Verify both are refused.
 - Rename the note `alpha` to `Alpha`, then a folder the same way. Verify the new case on disk and that no text is lost.
 - Select a folder, delete it, then click **+ Note**. Verify the note is created at the vault root.
 
@@ -156,3 +156,18 @@ Desktop app, with a scratch vault.
 - Clear the read-only flag and close the window. Verify it closes and the text was saved.
 - Repeat with the read-only flag, and choose **Close anyway**. Verify the window closes and the file is unchanged. Clear the flag afterwards.
 - Close the window while the "Could not open the vault" screen shows (rename the vault folder before starting Lichra). Verify it closes. Restore the folder's name afterwards.
+
+## 19. Changes made outside Lichra
+
+Desktop app, with a scratch vault open in Lichra and in VS Code side by side. Turn off auto-save in VS Code. Outside changes should show within about a second.
+
+- Open a note in Lichra, change it in VS Code and save. Verify the editor and preview show the new text, and that you can keep typing in Lichra and it saves.
+- Open a second note in a tab, switch back to the first, and change the second in VS Code. Switch to it and verify it shows the new text.
+- Type in Lichra for about ten seconds without stopping. Verify no text is lost, the cursor doesn't jump, and no question appears.
+- In the file manager, create a note, a folder with a note in it, and then delete them. Verify each shows up in the sidebar and goes again.
+- Rename a note in the file manager. Verify the sidebar shows it under the new name only.
+- Mark a note's file read-only and type in the note in Lichra, so the save fails. Clear the read-only flag, then change the note in VS Code and save. Verify Lichra asks which version to keep, that typing does nothing while it asks, and that VS Code's text is still in the file.
+- Choose **Keep my version**. Verify the file gets Lichra's text. Repeat, choose **Use the version on disk**, and verify the editor shows VS Code's text. Then type and verify it saves without asking.
+- Repeat, and close the window while the question shows (Alt+F4). Verify "Close without saving?" appears, and that **Keep open** goes back to the first question.
+- Make a note's save fail the same way, clear the flag, and delete the note's file in the file manager. Verify the note stays in Lichra with your text, and that typing in it writes the file again.
+- Change vault, then edit a note of the first vault in VS Code. Verify nothing changes in Lichra. Edit a note of the new vault and verify it shows.
