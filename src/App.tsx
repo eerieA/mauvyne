@@ -5,7 +5,7 @@ import TabStrip from './editor/TabStrip'
 import Preview from './preview/Preview'
 import Sidebar from './sidebar/Sidebar'
 import { renderer } from './lib/markdown'
-import { createNotesStore, type NotesStore } from './lib/notes'
+import { createNotesStore, type LinkPrompt, type NotesStore } from './lib/notes'
 import { folderChain } from './lib/folderPaths'
 import { linkIndex } from './lib/wikilinks'
 import { createIndexedDBAdapter } from './lib/storage-indexeddb'
@@ -50,6 +50,13 @@ async function openFolder(path: string): Promise<OpenVault> {
     throw e
   }
   return { store, path, stopWatching }
+}
+
+// Which outside renames led to the question, or '' if it came from a change in Lichra.
+function movesText({ moves }: LinkPrompt): string {
+  if (moves.length === 0) return ''
+  if (moves.length === 1) return `"${moves[0].from}" was renamed to "${moves[0].to}" outside Lichra. `
+  return `${moves.length} notes were renamed or moved outside Lichra. `
 }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -110,6 +117,7 @@ export default function App() {
 
   // Edits stop until the user chooses, so no key typed into the editor can answer the question
   const versionPrompt = () => vault()?.store.versionPrompt()
+  const linkPrompt = () => vault()?.store.linkPrompt()
 
   async function destroyWindow() {
     try {
@@ -179,10 +187,27 @@ export default function App() {
       }
     >
       {(open) => (
-        <Workspace store={open.store} vaultPath={open.path} blocked={changing() || closing() || !!versionPrompt()} onChangeVault={changeVault} />
+        <Workspace store={open.store} vaultPath={open.path} blocked={changing() || closing() || !!versionPrompt() || !!linkPrompt()} onChangeVault={changeVault} />
       )}
     </Show>
-    {/* Both questions are outside the Workspace, which is blocked while they show. The second covers the first. */}
+    {/* The questions are outside the Workspace, which is blocked while they show. Each covers the ones before it. */}
+    <Show when={linkPrompt()}>
+      {(prompt) => (
+        <div class="modal-backdrop">
+          <div class="modal" role="alertdialog" aria-labelledby="link-prompt-title">
+            <p id="link-prompt-title">
+              {movesText(prompt())}Update {prompt().links} {prompt().links === 1 ? 'link' : 'links'} in {prompt().notes} {prompt().notes === 1 ? 'note' : 'notes'}?
+            </p>
+            <p class="modal-detail">Links that no longer find their note, or now find several, are rewritten to find it again.</p>
+            <div class="modal-actions">
+              <button onClick={() => prompt().dismiss()}>Leave them</button>
+              {/* Not focused after an outside change, which can come while the user is typing */}
+              <button class="modal-primary" onClick={() => prompt().accept()} autofocus={prompt().moves.length === 0}>Update</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </Show>
     <Show when={versionPrompt()}>
       {(prompt) => (
         <div class="modal-backdrop">
@@ -309,22 +334,6 @@ function Workspace(props: WorkspaceProps) {
         <Editor note={store.currentNote()} onInput={handleInput} notes={store.notes as Note[]} links={links()} />
       </div>
       <Preview html={html()} onClick={handlePreviewClick} />
-      <Show when={store.linkPrompt()}>
-        {(prompt) => (
-          <div class="modal-backdrop">
-            <div class="modal" role="alertdialog" aria-labelledby="link-prompt-title">
-              <p id="link-prompt-title">
-                Update {prompt().links} {prompt().links === 1 ? 'link' : 'links'} in {prompt().notes} {prompt().notes === 1 ? 'note' : 'notes'}?
-              </p>
-              <p class="modal-detail">Links that no longer find their note, or now find several, are rewritten to find it again.</p>
-              <div class="modal-actions">
-                <button onClick={prompt().dismiss}>Leave them</button>
-                <button class="modal-primary" onClick={prompt().accept} autofocus>Update</button>
-              </div>
-            </div>
-          </div>
-        )}
-      </Show>
       <Show when={store.storageError()}>
         {(message) => (
           <div class="storage-error" role="alert">

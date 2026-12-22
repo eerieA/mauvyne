@@ -1,5 +1,5 @@
 import { parser as markdownParser } from '@lezer/markdown'
-import type { Folder, Note } from './storage'
+import type { Folder, MovedNote, Note } from './storage'
 import { folderChain } from './folderPaths'
 import { sameTitle, titleKey } from './titles'
 
@@ -159,6 +159,26 @@ export function linkIndex(notes: Note[], folders: Folder[]): LinkIndex {
   }
 
   return { resolve, targetFor, retarget }
+}
+
+// The index as it was before `moves`, for a vault where they have already happened.
+export function linkIndexBefore(notes: Note[], folders: Folder[], moves: MovedNote[]): LinkIndex {
+  const oldPaths = new Map(moves.map((m) => [m.id, m.from]))
+  const oldFolders: Folder[] = []  // one chain per moved note, since the real folders may be gone
+  const putBack = (note: Note): Note => {
+    const names = oldPaths.get(note.id)?.split('/')
+    if (!names) return { ...note }
+    const title = names.pop()!
+    let folderId: string | null = null
+    for (const [depth, name] of names.entries()) {
+      const id = `${note.id}/${depth}`
+      oldFolders.push({ id, name, parentId: folderId })
+      folderId = id
+    }
+    return { ...note, title, folderId }
+  }
+  const before = notes.map(putBack)
+  return linkIndex(before, [...folders.map((f) => ({ ...f })), ...oldFolders])
 }
 
 // Rewrites the links in `content` that found a note in `before` but no longer find it in

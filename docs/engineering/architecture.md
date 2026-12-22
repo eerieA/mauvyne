@@ -39,7 +39,7 @@ Wikilinks are stored by title (`[[Title]]`, `[[folder/Title]]`) so other tools c
 
 On desktop the vault folder is the database. A note's title is its file name, a folder is a directory, and `updatedAt` is the file's modified time. Note and folder ids are assigned when the vault is scanned at load and are never written to disk. `src/lib/storage-tauri.ts` keeps each note's title and folder as they are on disk, and works out file paths from those.
 
-Lichra writes no metadata of its own. Frontmatter already in a file is kept exactly and left out of `Note.content`, so the editor doesn't show it. Line endings are kept too: content uses `\n` in memory and goes back to the file's own style on save.
+Lichra writes no metadata into notes, and only one file of its own to the vault, a cache (see *Renames made outside Lichra* below). Frontmatter already in a file is kept exactly and left out of `Note.content`, so the editor doesn't show it. Line endings are kept too: content uses `\n` in memory and goes back to the file's own style on save.
 
 A save writes `<title>.md.lichra-tmp` next to the note and renames it over the note. A crash can leave that temporary file behind; it is never loaded as a note.
 
@@ -72,6 +72,17 @@ Both run in the adapter's queue, so neither sees a half-finished save. When both
 
 A folder that can't be watched still opens, with a message that outside changes won't show. The save check works without the watcher.
 
+### Renames made outside Lichra (desktop)
+
+`matchRenames` in `src/lib/outsideRenames.ts` pairs notes that vanished with notes that appeared, and Lichra then asks whether to update the links to them.
+
+- **While Lichra is open:** the system's rename events settle most cases, including empty notes and whole folders. Other cases, such as a move the system reports as a delete and a create, are matched by text. A matched note keeps its id, so its tab and unsaved text stay. A rename that comes while the question is open is added to it.
+- **At launch:** `.lichra/renames.json` holds each note's path and the SHA-256 of its text, as of the last load or save. A path in it that no longer exists is matched by text with the files not in it.
+
+A text match counts only if exactly one vanished note and one new note have that text, and it isn't blank. Otherwise the links stay missing. Closing Lichra with the question open leaves the links as they are, and it isn't asked again.
+
+The cache is in the vault so that it moves with it. It is disposable: without it, only renames made since Lichra last ran go unnoticed. A failure to read or write it is logged and never stops a load or a save. Tauri refuses paths with a leading dot on macOS and Linux by default, so `src-tauri/tauri.conf.json` turns off `requireLiteralLeadingDot`.
+
 ### Closing the window (desktop)
 
 `saveAndClose` in `src/App.tsx` holds the window open, blocks editing, and saves everything before closing. If something can't be saved, the user chooses between keeping the window open and closing without it. The webview closes the window itself, which is why the capability includes `core:window:allow-destroy`.
@@ -100,7 +111,7 @@ See [tech-debt.md](tech-debt.md) for a prioritised list of issues to address bef
 
 **File watcher (Tauri)**: show external edits, creates, and deletes while Lichra is open (see *Changes made outside Lichra* above).
 
-**Outside-rename detection (Tauri)**: `.lichra/renames.json` in the vault caches each note's relative path and content hash (kept in the vault rather than app data so Lichra stays portable). At startup, a vanished path whose hash uniquely matches a new file is treated as a rename, and Lichra asks whether to update the links pointing to it. While running, watcher rename events trigger the same prompt. No match or several matches → no guess, links stay missing. The cache is disposable: deleting it only loses detection of renames made since Lichra last ran.
+**Outside-rename detection (Tauri)**: offer to update links when a note is renamed or moved outside Lichra, while it is open or closed (see *Renames made outside Lichra* above).
 
 ## v3: Search & Discovery
 

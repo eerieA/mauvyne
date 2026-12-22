@@ -1,8 +1,8 @@
 import { batch, createSignal } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
-import { ChangedOutsideError, type Note, type Folder, type OutsideChanges, type StorageAdapter } from './storage'
+import { ChangedOutsideError, type Note, type Folder, type MovedNote, type OutsideChanges, type StorageAdapter } from './storage'
 import { folderChain, folderIdsWithin } from './folderPaths'
-import { linkIndex, planLinkUpdates, type LinkIndex } from './wikilinks'
+import { linkIndex, linkIndexBefore, planLinkUpdates, type LinkIndex } from './wikilinks'
 import { freeTitle, isSkippedFolder, nameProblem, sameTitle } from './titles'
 
 export type { Note, Folder }
@@ -11,6 +11,9 @@ export type { Note, Folder }
 export interface LinkPrompt {
   links: number
   notes: number
+  // The renames and moves made outside Lichra that led to it, as paths such as `Work/Plan`
+  moves: (MovedNote & { to: string })[]
+  before: LinkIndex  // finds the notes the links found before the change
   accept(): void
   dismiss(): void
 }
@@ -180,8 +183,16 @@ export function createNotesStore(adapter: StorageAdapter) {
         }
       }
 
-      const { addedNotes, addedFolders, removedNotes, removedFolders } = changes
-      if (addedNotes.length + addedFolders.length + removedNotes.length + removedFolders.length === 0) return
+      const { addedNotes, addedFolders, removedNotes, removedFolders, movedNotes } = changes
+      if ([addedNotes, addedFolders, removedNotes, removedFolders, movedNotes].every((list) => list.length === 0)) return
+
+      // Copies, because the store changes its own in place
+      setNotes((ns) => [...ns, ...addedNotes.map((n) => ({ ...n }))])
+      setFolders((fs) => [...fs, ...addedFolders.map((f) => ({ ...f }))])
+      for (const { id, title, folderId } of movedNotes) {
+        setNotes((n) => n.id === id, { title, folderId })
+        if (isWriting(id)) scheduleSave(id)  // that write may put the old name back
+      }
 
       const goneNotes = new Set<string>()
       for (const { id, known } of removedNotes) {
@@ -198,12 +209,21 @@ export function createNotesStore(adapter: StorageAdapter) {
       for (const folderId of staying) for (const f of folderChain(folderId, getFolderById)) goneFolders.delete(f.id)
       for (const id of removedFolders) if (!goneFolders.has(id)) left.add(id)
 
-      // Copies, because the store changes its own in place
-      setNotes((ns) => [...ns, ...addedNotes.map((n) => ({ ...n }))])
-      setFolders((fs) => [...fs, ...addedFolders.map((f) => ({ ...f }))])
       takeOut(goneNotes, goneFolders)
     })
+    offerUpdateAfterMoves(changes.movedNotes)
     return left
+  }
+
+  // Call once the store has the moved notes where they are now.
+  function offerUpdateAfterMoves(movedNotes: MovedNote[]) {
+    const moves = movedNotes.flatMap(({ id, from }) => {
+      const note = getNoteById(id)
+      if (!note) return []
+      const to = [...folderChain(note.folderId, getFolderById).map((f) => f.name), note.title].join('/')
+      return [{ id, from, to }]
+    })
+    if (moves.length > 0) offerLinkUpdate(linkIndexBefore(notes, folders, moves), moves)
   }
 
   // ── Index maintenance ────────────────────────────────────────────────────
@@ -325,17 +345,31 @@ export function createNotesStore(adapter: StorageAdapter) {
 
   // Call after the change, with the index taken before it. Rewrites nothing until the user accepts.
   // Returns the question it asked, or null if no link needs rewriting.
-  function offerLinkUpdate(before: LinkIndex): LinkPrompt | null {
-    const after = currentLinks()
-    const plan = planLinkUpdates(notes, before, after)
-    if (plan.links === 0) return null
+  function offerLinkUpdate(before: LinkIndex, moves: LinkPrompt['moves'] = []): LinkPrompt | null {
+    // Only a change outside Lichra can come while a question is open. One question then covers
+    // both, from where the links stood when the first was asked.
+    const open = linkPrompt()
+    if (open) {
+      before = open.before
+      const first = new Map(open.moves.map((m) => [m.id, m]))
+      const updated = moves.map((m) => ({ ...m, from: first.get(m.id)?.from ?? m.from }))
+      const ids = new Set(moves.map((m) => m.id))
+      moves = [...open.moves.filter((m) => !ids.has(m.id)), ...updated]
+    }
+    const plan = planLinkUpdates(notes, before, currentLinks())
+    if (plan.links === 0) {
+      setLinkPrompt(null)
+      return null
+    }
     const prompt: LinkPrompt = {
       links: plan.links,
       notes: plan.updates.length,
+      moves,
+      before,
       accept() {
         setLinkPrompt(null)
         // Plan again: the notes may have changed since the question was asked
-        for (const { id, content } of planLinkUpdates(notes, before, after).updates) updateContent(id, content)
+        for (const { id, content } of planLinkUpdates(notes, before, currentLinks()).updates) updateContent(id, content)
       },
       dismiss: () => setLinkPrompt(null),
     }
@@ -529,7 +563,7 @@ export function createNotesStore(adapter: StorageAdapter) {
   }
 
   async function load() {
-    const { notes: loadedNotes, folders: loadedFolders } = await adapter.loadAll()
+    const { notes: loadedNotes, folders: loadedFolders, movedNotes = [] } = await adapter.loadAll()
     setNotes(loadedNotes)
     setFolders(loadedFolders)
     rebuildIndex()
@@ -537,6 +571,7 @@ export function createNotesStore(adapter: StorageAdapter) {
       const latest = [...loadedNotes].sort((a, b) => b.updatedAt - a.updatedAt)[0]
       setCurrentId(latest.id)
     }
+    offerUpdateAfterMoves(movedNotes)
   }
 
   return {

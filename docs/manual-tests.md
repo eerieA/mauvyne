@@ -171,3 +171,20 @@ Desktop app, with a scratch vault open in Lichra and in VS Code side by side. Tu
 - Repeat, and close the window while the question shows (Alt+F4). Verify "Close without saving?" appears, and that **Keep open** goes back to the first question.
 - Make a note's save fail the same way, clear the flag, and delete the note's file in the file manager. Verify the note stays in Lichra with your text, and that typing in it writes the file again.
 - Change vault, then edit a note of the first vault in VS Code. Verify nothing changes in Lichra. Edit a note of the new vault and verify it shows.
+
+## 20. Renames made outside Lichra
+
+Desktop app, with a scratch vault. Have a note `Hub` that links to `[[Plan]]`, `[[Work/Notes]]` and `[[Move]]`, and those three notes with different text in each.
+
+- With `Plan` open in a tab, rename its file to `Goals` in the file manager. Verify the tab stays open under the new name and Lichra asks `"Plan" was renamed to "Goals" outside Lichra. Update 1 link in 1 note?`. Verify typing and Enter do nothing while it asks.
+- Choose **Update**. Verify `Hub` links to `[[Goals]]`, in the editor and in the file.
+- Check that `Hub` has the link with its folder, `[[Work/Notes]]`. Rename the folder `Work` in the file manager and leave the question open. Verify it counts every note in the folder as moved, but only 1 link. Then move `Move` into another folder and give it a new name there. Verify the question ends up with one more note and 2 links, and that **Update** fixes both links. (With the same name, `[[Move]]` still finds the note, so the count stays at 1 link.)
+- Change that link to a bare `[[Notes]]` and rename the folder again. Verify no question appears and the link still works, because it doesn't name the folder.
+- Rename a note that nothing links to. Verify no question appears.
+- Rename a linked note and choose **Leave them**. Verify `Hub` is unchanged and the link shows as missing. Rename the file back and verify the link works again.
+- Close Lichra, rename a linked note and move another into a different folder, and start Lichra. Verify it asks about both, and that **Update** fixes the links. Restart and verify it doesn't ask again.
+- Type some text into a linked note in Lichra, without renaming it, and close the window straight away. Rename the note's file and start Lichra. Verify it still asks.
+- Rename a linked note in Lichra and close the window while the question is open. Rename the note's file and start Lichra. Verify it doesn't ask, because the links already didn't find the note.
+- Close Lichra, rename a linked note and also change its text, and start Lichra. Verify it doesn't ask, and the link shows as missing.
+- Close Lichra, delete the `.lichra` folder, and start Lichra. Verify all notes load, no question appears, and the folder is made again.
+- Rename a linked note inside Lichra. Verify the question has no "outside Lichra" text, and that **Update** still works.

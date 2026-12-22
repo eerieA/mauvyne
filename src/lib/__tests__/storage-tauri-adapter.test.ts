@@ -128,6 +128,8 @@ function note(id: string, title: string, folderId: string | null, content = ''):
   return { id, title, content, folderId, updatedAt: 1 }
 }
 
+// Without Lichra's own cache, as [path, text]
+const vaultFiles = () => [...fs.files].filter(([p]) => !p.startsWith('/vault/.lichra/'))
 const noteFiles = () => [...fs.files.keys()].filter((p) => p.endsWith('.md'))
 
 beforeEach(async () => {
@@ -144,7 +146,7 @@ describe('in-memory filesystem', () => {
     await fs.writeTextFile('/vault/sub/Note.md', 'v1')
     await fs.writeTextFile('/VAULT/Sub/note.md', 'v2')
 
-    expect([...fs.files]).toEqual([['/vault/Sub/Note.md', 'v2']])
+    expect(vaultFiles()).toEqual([['/vault/Sub/Note.md', 'v2']])
     expect(await fs.exists('/vault/SUB/NOTE.md')).toBe(true)
   })
 
@@ -152,7 +154,7 @@ describe('in-memory filesystem', () => {
     await fs.writeTextFile('/vault/note.md', 'text')
     await fs.rename('/vault/note.md', '/vault/Note.md')
 
-    expect([...fs.files]).toEqual([['/vault/Note.md', 'text']])
+    expect(vaultFiles()).toEqual([['/vault/Note.md', 'text']])
   })
 
   it('replaces another file at the target of a rename', async () => {
@@ -160,7 +162,7 @@ describe('in-memory filesystem', () => {
     await fs.writeTextFile('/vault/b.md', 'b')
     await fs.rename('/vault/a.md', '/vault/B.md')
 
-    expect([...fs.files]).toEqual([['/vault/B.md', 'a']])
+    expect(vaultFiles()).toEqual([['/vault/B.md', 'a']])
   })
 
   it('advances the modified time on a write and keeps it on a rename', async () => {
@@ -265,7 +267,7 @@ describe('Tauri adapter file operations', () => {
     await expect(adapter.deleteNote('n')).rejects.toBe('no Recycle Bin on this drive')
     await expect(adapter.deleteFolder('f')).rejects.toBe('no Recycle Bin on this drive')
     await adapter.saveNote(note('n', 'Plan', 'f', 'v2'))
-    expect([...fs.files]).toEqual([['/vault/Work/Plan.md', 'v2']])
+    expect(vaultFiles()).toEqual([['/vault/Work/Plan.md', 'v2']])
   })
 
   it('counts the files in a folder that Lichra does not show', async () => {
@@ -315,12 +317,12 @@ describe('Tauri adapter with overlapping calls', () => {
 })
 
 describe('Tauri adapter scan', () => {
-  it('loads the whole tree of a plain vault, empty folders included, and writes nothing', async () => {
+  it('loads the whole tree of a plain vault, empty folders included, and changes no file in it', async () => {
     await fs.mkdir('/vault/A/B')
     await fs.mkdir('/vault/Empty')
     await fs.writeTextFile('/vault/A/B/Deep.md', 'deep')
     await fs.writeTextFile('/vault/A/photo.png', 'png')
-    const before = new Map(fs.files)
+    const before = vaultFiles()
 
     const { notes, folders } = await createTauriAdapter('/vault').loadAll()
 
@@ -328,7 +330,7 @@ describe('Tauri adapter scan', () => {
     expect(folders.map((f) => f.name).sort()).toEqual(['A', 'B', 'Empty'])
     expect(folders.find((f) => f.name === 'B')!.parentId).toBe(id('A'))
     expect(notes.map((n) => [n.title, n.folderId])).toEqual([['Deep', id('B')]])
-    expect(fs.files).toEqual(before)
+    expect(vaultFiles()).toEqual(before)
   })
 
   it('skips dot-folders, node_modules and hidden files', async () => {
@@ -366,7 +368,7 @@ describe('Tauri adapter saves', () => {
     const adapter = createTauriAdapter('/vault')
     await adapter.saveNote(note('n', 'Plain', null, 'text'))
 
-    expect([...fs.files]).toEqual([['/vault/Plain.md', 'text']])
+    expect(vaultFiles()).toEqual([['/vault/Plain.md', 'text']])
   })
 
   it('keeps id, title and updatedAt written by another tool', async () => {
@@ -390,7 +392,7 @@ describe('Tauri adapter saves', () => {
     vi.spyOn(fs, step).mockRejectedValueOnce(new Error('disk full'))
 
     await expect(adapter.saveNote({ ...loaded, content: 'new' })).rejects.toThrow('disk full')
-    expect([...fs.files]).toEqual([['/vault/N.md', 'old']])
+    expect(vaultFiles()).toEqual([['/vault/N.md', 'old']])
   })
 
   it('writes a note again when another tool removed its file', async () => {
@@ -416,7 +418,7 @@ describe('Tauri adapter with names taken outside Lichra', () => {
 
     await expect(adapter.saveNote(note('n', 'Theirs', null, 'mine'))).rejects.toThrow('already exists on disk')
     await expect(adapter.saveNote(note('m', 'Theirs', null, ''))).rejects.toThrow('already exists on disk')
-    expect([...fs.files]).toEqual([['/vault/Mine.md', 'mine'], ['/vault/theirs.md', 'theirs']])
+    expect(vaultFiles()).toEqual([['/vault/Mine.md', 'mine'], ['/vault/theirs.md', 'theirs']])
 
     await adapter.saveNote(note('n', 'Mine', null, 'edited'))
     expect(fs.files.get('/vault/Mine.md')).toBe('edited')
@@ -461,7 +463,7 @@ describe('notes store on the Tauri adapter', () => {
     store.renameFolder(store.folders[0].id, 'Jobs')
     store.renameNote(store.notes[0].id, 'Goals')
 
-    await vi.waitFor(() => expect([...fs.files]).toEqual([['/vault/Jobs/Goals.md', 'text']]))
+    await vi.waitFor(() => expect(vaultFiles()).toEqual([['/vault/Jobs/Goals.md', 'text']]))
     expect(fs.dirs.has('/vault/Work')).toBe(false)
   })
 })
@@ -494,7 +496,7 @@ describe('notes store watching the vault', () => {
     fs.emit(edited, path)
   }
 
-  it('shows an outside edit, reported with a Windows path, and writes nothing', async () => {
+  it('shows an outside edit, reported with a Windows path, and writes no note', async () => {
     const { store, handled, find } = await openVault({ '/vault/Work/A.md': '---\r\nx: 1\r\n---\r\nold' })
     const id = find('A')!.id
     await fs.writeTextFile('/vault/Work/A.md', '---\r\nx: 2\r\n---\r\nnew\r\nline')
@@ -504,7 +506,7 @@ describe('notes store watching the vault', () => {
 
     expect(find('A')).toMatchObject({ id, content: 'new\nline' })
     await store.flush()
-    expect(write).not.toHaveBeenCalled()
+    expect(write.mock.calls.filter(([p]) => !p.startsWith('/vault/.lichra/'))).toEqual([])
   })
 
   it("does nothing on the events of Lichra's own saves", async () => {
@@ -635,7 +637,7 @@ describe('notes store watching the vault', () => {
     expect(find('B')).toBeUndefined()
 
     await store.flush()
-    expect([...fs.files]).toEqual([['/vault/Work/A.md', 'mine']])
+    expect(vaultFiles()).toEqual([['/vault/Work/A.md', 'mine']])
     expect(store.getNotesInFolder(store.folders[0].id).map((n) => n.title)).toEqual(['A'])
   })
 
@@ -647,7 +649,7 @@ describe('notes store watching the vault', () => {
     fs.emit(renamed, '/vault/A.md', '/vault/B.md')
     await handled()
 
-    expect([...fs.files]).toEqual([['/vault/B.md', 'theirs']])
+    expect(vaultFiles()).toEqual([['/vault/B.md', 'theirs']])
     expect(store.notes.map((n) => [n.title, n.content])).toEqual([['B', 'theirs']])
   })
 
@@ -667,7 +669,7 @@ describe('notes store watching the vault', () => {
     await store.flush()
 
     expect(store.versionPrompt()).toBeNull()
-    expect([...fs.files]).toEqual([['/vault/A.md', 'v2']])
+    expect(vaultFiles()).toEqual([['/vault/A.md', 'v2']])
   })
 
   it('reports a read that fails, removes nothing, and tries again with the next event', async () => {
@@ -732,6 +734,167 @@ describe('notes store watching the vault', () => {
       const dir = n.folderId === null ? '' : `/${store.getFolderById(n.folderId)!.name}`
       return [`/vault${dir}/${n.title}.md`, n.content]
     })
-    expect(shown.sort()).toEqual([...fs.files].sort())
+    expect(shown.sort()).toEqual(vaultFiles().sort())
+  })
+})
+
+describe('renames made outside Lichra', () => {
+  const CACHE = '/vault/.lichra/renames.json'
+  const renamed: WatchEvent['type'] = { modify: { kind: 'rename', mode: 'both' } }
+
+  async function open() {
+    const adapter = createTauriAdapter('/vault')
+    const store = createNotesStore(adapter)
+    await adapter.watch(store.applyOutsideChanges, (e) => { throw e })
+    await store.load()
+    const handled = () => adapter.countHiddenFiles('none')
+    const find = (title: string) => store.notes.find((n) => n.title === title)
+    return { store, handled, find }
+  }
+
+  async function files(entries: Record<string, string>) {
+    for (const [path, content] of Object.entries(entries)) {
+      await fs.mkdir(path.slice(0, path.lastIndexOf('/')))
+      await fs.writeTextFile(path, content)
+    }
+  }
+
+  describe('while Lichra was closed', () => {
+    it('asks, and updates the links on accept, for a renamed and moved note', async () => {
+      await files({ '/vault/Work/Plan.md': '---\nx: 1\n---\nplan', '/vault/Hub.md': '[[Plan]] [[Work/Plan|p]]' })
+      await open()
+      await fs.mkdir('/vault/Jobs')
+      await fs.rename('/vault/Work/Plan.md', '/vault/Jobs/Goals.md')
+      await fs.remove('/vault/Work')
+
+      const { store } = await open()
+      expect(store.linkPrompt()).toMatchObject({ links: 2, notes: 1, moves: [{ from: 'Work/Plan', to: 'Jobs/Goals' }] })
+      store.linkPrompt()!.accept()
+      await store.flush()
+      expect(fs.files.get('/vault/Hub.md')).toBe('[[Goals]] [[Jobs/Goals|p]]')
+
+      expect((await open()).store.linkPrompt()).toBeNull()
+    })
+
+    it.each([
+      ['a save', (s: Awaited<ReturnType<typeof open>>) => s.store.updateContent(s.find('Plan')!.id, 'edited')],
+      ['typed frontmatter', (s: Awaited<ReturnType<typeof open>>) => s.store.updateContent(s.find('Plan')!.id, '---\na: 1\n---\ntext')],
+    ])('knows the text of the last save: %s', async (_, change) => {
+      await files({ '/vault/Plan.md': 'plan', '/vault/Hub.md': '[[Plan]]' })
+      const first = await open()
+      change(first)
+      await first.store.flush()
+      await fs.rename('/vault/Plan.md', '/vault/Goals.md')
+
+      expect((await open()).store.linkPrompt()?.links).toBe(1)
+    })
+
+    it('does not ask about a rename made in Lichra, or after a note was renamed and edited', async () => {
+      await files({ '/vault/Plan.md': 'plan', '/vault/Hub.md': '[[Plan]]' })
+      const { store, find } = await open()
+      store.renameNote(find('Plan')!.id, 'Goals')
+      store.linkPrompt()!.dismiss()
+      await store.flush()
+      expect((await open()).store.linkPrompt()).toBeNull()
+
+      await fs.writeTextFile('/vault/Hub.md', '[[Goals]]')
+      await fs.rename('/vault/Goals.md', '/vault/Aims.md')
+      await fs.writeTextFile('/vault/Aims.md', 'edited')
+      expect((await open()).store.linkPrompt()).toBeNull()
+    })
+
+    it.each([['deleted', null], ['broken', '{ "/Plan.md": '], ['not a table', 'null']])('loads normally when the cache is %s, and makes it again', async (_, content) => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      await files({ '/vault/Plan.md': 'plan', '/vault/Hub.md': '[[Plan]]' })
+      await open()
+      if (content === null) await fs.remove('/vault/.lichra', { recursive: true })
+      else await fs.writeTextFile(CACHE, content)
+      await fs.rename('/vault/Plan.md', '/vault/Goals.md')
+
+      const { store } = await open()
+      expect(store.linkPrompt()).toBeNull()
+      expect(store.notes).toHaveLength(2)
+      expect(Object.keys(JSON.parse(fs.files.get(CACHE)!))).toEqual(['/Goals.md', '/Hub.md'])
+    })
+
+    it('still saves notes when the cache cannot be written', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      await files({ '/vault/Plan.md': 'plan' })
+      const { writeTextFile } = fs
+      vi.spyOn(fs, 'writeTextFile').mockImplementation(async (path, text) => {
+        if (path === CACHE) throw new Error('read-only')
+        return writeTextFile(path, text)
+      })
+      const { store, find } = await open()
+      store.updateContent(find('Plan')!.id, 'edited')
+      await store.flush()
+      expect(vaultFiles()).toEqual([['/vault/Plan.md', 'edited']])
+    })
+  })
+
+  describe('while Lichra is open', () => {
+    it('keeps the note, with its unsaved text, and asks about its links', async () => {
+      await files({ '/vault/Work/Plan.md': '', '/vault/Hub.md': '[[Work/Plan]]' })
+      const { store, handled, find } = await open()
+      const { id } = find('Plan')!
+      store.updateContent(id, 'typed')
+      await fs.rename('/vault/Work', '/vault/Jobs')
+      fs.emit(renamed, '\\vault\\Work', '\\vault\\Jobs')
+      await handled()
+
+      expect(store.linkPrompt()).toMatchObject({ links: 1, moves: [{ id, from: 'Work/Plan', to: 'Jobs/Plan' }] })
+      expect(store.folders.map((f) => f.name)).toEqual(['Jobs'])
+      expect(store.versionPrompt()).toBeNull()
+      store.linkPrompt()!.accept()
+      await store.flush()
+      expect(vaultFiles().sort()).toEqual([['/vault/Hub.md', '[[Jobs/Plan]]'], ['/vault/Jobs/Plan.md', 'typed']])
+    })
+
+    it('matches a move reported as a delete and a create', async () => {
+      await files({ '/vault/Plan.md': 'plan', '/vault/F/x.md': '', '/vault/Hub.md': '[[/Plan]]' })
+      const { store, handled } = await open()
+      await fs.rename('/vault/Plan.md', '/vault/F/Plan.md')
+      fs.emit({ remove: { kind: 'any' } }, '/vault/Plan.md')
+      fs.emit({ create: { kind: 'any' } }, '/vault/F/Plan.md')
+      await handled()
+
+      store.linkPrompt()!.accept()
+      await store.flush()
+      expect(fs.files.get('/vault/Hub.md')).toBe('[[/F/Plan]]')
+    })
+
+    it('covers renames that come while the question is open, and drops it when they undo it', async () => {
+      await files({ '/vault/A.md': 'a', '/vault/B.md': 'b', '/vault/Hub.md': '[[A]] [[B]]' })
+      const { store, handled } = await open()
+      const move = async (from: string, to: string) => {
+        await fs.rename(`/vault/${from}.md`, `/vault/${to}.md`)
+        fs.emit(renamed, `/vault/${from}.md`, `/vault/${to}.md`)
+        await handled()
+      }
+      await move('A', 'A2')
+      await move('B', 'B2')
+      await move('A2', 'A3')
+      expect(store.linkPrompt()).toMatchObject({ links: 2, moves: [{ from: 'B', to: 'B2' }, { from: 'A', to: 'A3' }] })
+      await move('B2', 'B')
+      await move('A3', 'A')
+      expect(store.linkPrompt()).toBeNull()
+
+      await move('A', 'Z')
+      store.linkPrompt()!.accept()
+      await store.flush()
+      expect(fs.files.get('/vault/Hub.md')).toBe('[[Z]] [[B]]')
+    })
+
+    it('takes the new text of a note renamed and edited at once', async () => {
+      await files({ '/vault/A.md': 'a' })
+      const { store, handled, find } = await open()
+      const { id } = find('A')!
+      await fs.rename('/vault/A.md', '/vault/B.md')
+      await fs.writeTextFile('/vault/B.md', 'edited')
+      fs.emit(renamed, '/vault/A.md', '/vault/B.md')
+      await handled()
+      expect(store.notes).toMatchObject([{ id, title: 'B', content: 'edited' }])
+      expect(store.linkPrompt()).toBeNull()
+    })
   })
 })

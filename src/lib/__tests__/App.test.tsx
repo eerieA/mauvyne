@@ -204,7 +204,7 @@ describe('changing the vault', () => {
 
 describe('watching the vault', () => {
   const editOutside = () => tauri.watching.get('/old')!({
-    addedNotes: [], addedFolders: [], removedNotes: [], removedFolders: [],
+    addedNotes: [], addedFolders: [], removedNotes: [], removedFolders: [], movedNotes: [],
     changedNotes: [{ id: '/old-id', known: '', stored: 'theirs' }],
   })
 
@@ -246,6 +246,24 @@ describe('watching the vault', () => {
     expect(blocked()).toBe(false)
     expect(document.querySelector('textarea')!.value).toBe(kept)
     await vi.waitFor(() => expect(tauri.log).toContain(`save /old: ${kept}`))
+  })
+})
+
+describe('the link question after an outside rename', () => {
+  it('says what was renamed, blocks edits, and rewrites the links on Update', async () => {
+    await start()
+    type('see [[Plan]]')
+    const outside = { addedNotes: [], addedFolders: [], removedNotes: [], removedFolders: [], movedNotes: [], changedNotes: [] }
+    const apply = tauri.watching.get('/old')!
+    apply({ ...outside, addedNotes: [{ id: 'p', title: 'Plan', content: '', folderId: null, updatedAt: 1 }] })
+    expect(blocked()).toBe(false)
+    apply({ ...outside, movedNotes: [{ id: 'p', from: 'Plan', title: 'Goals', folderId: null }] })
+
+    expect(text()).toContain('"Plan" was renamed to "Goals" outside Lichra. Update 1 link in 1 note?')
+    expect(blocked()).toBe(true)
+    button('Update')!.click()
+    expect(blocked()).toBe(false)
+    expect(document.querySelector('textarea')!.value).toBe('see [[Goals]]')
   })
 })
 

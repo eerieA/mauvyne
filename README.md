@@ -12,6 +12,7 @@ A fast, local-first Markdown workspace. Write and link notes with immediate visu
 - **Title search**: real-time filter by note title in the sidebar; double-click a result to reveal it in the folder tree
 - **Auto-save**: debounced at 300ms after last keystroke; on desktop, closing the window saves first
 - **Outside edits** (desktop): changes made to the vault by other tools show up while Lichra is open; if a note also has unsaved changes in Lichra, it asks which version to keep
+- **Outside renames** (desktop): when a note is renamed or moved by another tool, even while Lichra is closed, it offers to update the links to it
 - **Inline rename**: double-click any note to rename it in place; warns if the title is taken or can't be a file name
 - **Safe delete**: two-click confirmation on note and folder deletion, which says how many files Lichra doesn't show are in a folder; on desktop, deleted items go to the OS trash
 - **Editor breadcrumb**: shows the current note's folder path above the editor
@@ -55,7 +56,7 @@ cargo tauri build
 | Browser | IndexedDB | Browser internal store |
 | Desktop (Tauri) | Filesystem | `<vault>/<folder/path>/<title>.md` |
 
-Notes are stored as plain Markdown files. The file name is the note's title, and folders are real subdirectories. Lichra adds no files or metadata of its own, and keeps any YAML frontmatter already in a file, which the editor doesn't show. Hidden files, dot-folders and `node_modules` are skipped.
+Notes are stored as plain Markdown files. The file name is the note's title, and folders are real subdirectories. Lichra adds no metadata to notes. It keeps one file of its own, `.lichra/renames.json`, to notice notes renamed while it was closed; it is safe to delete. It also keeps any YAML frontmatter already in a file, which the editor doesn't show. Hidden files, dot-folders and `node_modules` are skipped.
 
 ## Keyboard shortcuts
 

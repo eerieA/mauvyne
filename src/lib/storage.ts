@@ -20,7 +20,8 @@ export type Note = {
 // to save over it. If only the stored text has changed, it is kept.
 // `deleteFolder` deletes everything in the folder too. A delete that rejects has deleted nothing.
 export interface StorageAdapter {
-  loadAll(): Promise<{ notes: Note[]; folders: Folder[] }>
+  // `movedNotes` are notes renamed or moved by another tool since storage was last open.
+  loadAll(): Promise<{ notes: Note[]; folders: Folder[]; movedNotes?: MovedNote[] }>
   saveNote(note: Note, replacing?: string): Promise<void>
   deleteNote(id: string): Promise<void>
   saveFolder(folder: Folder): Promise<void>
@@ -28,6 +29,12 @@ export interface StorageAdapter {
   // Files anywhere in the folder that `loadAll` and saves have not made into notes, which
   // `deleteFolder` would delete unseen. Always 0 where storage holds only notes.
   countHiddenFiles(folderId: string): Promise<number>
+}
+
+// A note that was at `from`, its folder path and title as a link writes them, e.g. `Work/Plan`.
+export interface MovedNote {
+  id: string
+  from: string
 }
 
 export class ChangedOutsideError extends Error {
@@ -43,5 +50,7 @@ export interface OutsideChanges {
   addedFolders: Folder[]
   removedNotes: { id: string; known: string }[]
   removedFolders: string[]
+  // Now at this title and folder, which may be one of `addedFolders`
+  movedNotes: (MovedNote & Pick<Note, 'title' | 'folderId'>)[]
   changedNotes: { id: string; known: string; stored: string }[]
 }

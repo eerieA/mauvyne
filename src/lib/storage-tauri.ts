@@ -2,9 +2,10 @@ import { invoke } from '@tauri-apps/api/core'
 import { readTextFile, writeTextFile, remove, mkdir, readDir, exists, rename, stat, watch, type WatchEvent } from '@tauri-apps/plugin-fs'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { load as loadStore } from '@tauri-apps/plugin-store'
-import { ChangedOutsideError, type StorageAdapter, type Note, type Folder, type OutsideChanges } from './storage'
+import { ChangedOutsideError, type StorageAdapter, type Note, type Folder, type MovedNote, type OutsideChanges } from './storage'
 import { replaceBody, splitFrontmatter, toLf, type FileParts } from './frontmatter'
 import { folderIdsWithin } from './folderPaths'
+import { fingerprint, matchRenames } from './outsideRenames'
 import { createSerialQueue } from './serialQueue'
 import { isSkippedFile, isSkippedFolder } from './titles'
 import { folderPath, notePath } from './vaultPaths'
@@ -12,6 +13,8 @@ import { folderPath, notePath } from './vaultPaths'
 const STORE_FILE = 'lichra-prefs.json'
 const VAULT_KEY = 'vaultPath'
 const TEMPORARY = '.lichra-tmp'
+const CACHE_FOLDER = '/.lichra'
+const CACHE_FILE = `${CACHE_FOLDER}/renames.json`
 const WATCH_DELAY_MS = 300  // so the several events of one save arrive together
 
 // ── Vault path ─────────────────────────────────────────────────────────────
@@ -97,7 +100,10 @@ async function readUnknown(
 interface Stale {
   notes: Set<string>
   trees: Set<string>  // folders that may hold other files than before, under the same names
+  renames: [from: string, to: string][]
 }
+
+const nothingStale = (): Stale => ({ notes: new Set(), trees: new Set(), renames: [] })
 
 // The form in which a path from the system and one Lichra built are equal.
 function pathKey(path: string): string {
@@ -110,13 +116,18 @@ function addStale(stale: Stale, vault: string, { type, paths }: WatchEvent): boo
   if (typeof type === 'object' && 'access' in type) return false
   const onlyContent = typeof type === 'object' && 'modify' in type && type.modify.kind !== 'rename'
   const root = pathKey(vault).replace(/\/+$/, '')
+  const fromRoot = (full: string) => full.slice(root.length)
+  if (typeof type === 'object' && 'modify' in type && type.modify.kind === 'rename' && type.modify.mode === 'both') {
+    const [from, to] = paths.map(pathKey)
+    if (from.startsWith(`${root}/`) && to.startsWith(`${root}/`)) stale.renames.push([fromRoot(from), fromRoot(to)])
+  }
   let relevant = false
   // An event without paths says that others were lost
   for (const full of paths.length > 0 ? paths.map(pathKey) : [root]) {
     if (full.endsWith(TEMPORARY) || (onlyContent && !full.endsWith('.md'))) continue
     const inVault = full === root || full.startsWith(`${root}/`)
     // The system can report a path through a link differently, so then read everything again
-    const path = inVault ? full.slice(root.length) : ''
+    const path = inVault ? fromRoot(full) : ''
     if (path.split('/').some(isSkippedFolder)) continue
     stale.notes.add(path)
     if (!onlyContent || !inVault) stale.trees.add(path)
@@ -185,10 +196,16 @@ interface NoteOnDisk {
   // The user typed a frontmatter block at the top of a note that had none. It is part of the
   // text in the editor, so the next save must not also keep it as the file's own frontmatter.
   frontmatterInBody: boolean
+  print?: { of: string; value: string }  // the fingerprint of the text `of`
 }
 
 function partsOf(raw: string, known: NoteOnDisk | undefined): FileParts {
   return known?.frontmatterInBody ? { frontmatter: '', body: raw } : splitFrontmatter(raw)
+}
+
+// The path of a note's file as a link writes it.
+function linkPath(path: string): string {
+  return path.replace(/^\//, '').slice(0, -'.md'.length)
 }
 
 export interface VaultAdapter extends StorageAdapter {
@@ -209,7 +226,8 @@ export function createTauriAdapter(vault: string): VaultAdapter {
   const ifExists = async (path: string) => ((await exists(path)) ? path : null)
 
   let loaded = false
-  let stale: Stale = { notes: new Set(), trees: new Set() }
+  let stale = nothingStale()
+  let cacheText = '{}'  // as in CACHE_FILE
 
   function remember(added: { notes: Note[]; folders: Folder[] }) {
     for (const f of added.folders) folders.set(f.id, { ...f })
@@ -218,10 +236,77 @@ export function createTauriAdapter(vault: string): VaultAdapter {
     }
   }
 
+  const idsByPath = () => new Map([...notes].map(([id, n]) => [notePath('', n, folders), id]))
+
+  // Of the text as a load would read it.
+  async function printOf(known: NoteOnDisk): Promise<string> {
+    const text = known.frontmatterInBody ? splitFrontmatter(known.body).body : known.body
+    if (known.print?.of !== text) known.print = { of: text, value: await fingerprint(text) }
+    return known.print!.value
+  }
+
+  // Every note's path and fingerprint, kept in the vault so that the next launch can tell which
+  // notes were renamed in between. Only that is lost when the file is missing or can't be used,
+  // so a failure is logged and never stops a load or a save.
+  async function currentPrints(): Promise<Map<string, string>> {
+    return new Map(await Promise.all([...idsByPath()].map(
+      async ([path, id]) => [pathKey(path), await printOf(notes.get(id)!)] as const,
+    )))
+  }
+
+  async function readCache(): Promise<Map<string, string>> {
+    try {
+      if (!(await exists(vault + CACHE_FILE))) return new Map()
+      const text = await readTextFile(vault + CACHE_FILE)
+      cacheText = text
+      return new Map(Object.entries<string>(JSON.parse(text)))
+    } catch (e) {
+      console.warn('Could not read the rename cache:', e)
+      return new Map()
+    }
+  }
+
+  async function updateCache() {
+    try {
+      const prints = [...await currentPrints()].sort(([a], [b]) => (a < b ? -1 : 1))
+      const text = JSON.stringify(Object.fromEntries(prints), null, 1)
+      if (text === cacheText) return
+      await mkdir(vault + CACHE_FOLDER, { recursive: true })
+      await writeTextFile(vault + CACHE_FILE, text)
+      cacheText = text
+    } catch (e) {
+      console.warn('Could not write the rename cache:', e)
+    }
+  }
+
+  async function movedSinceLastRun(): Promise<MovedNote[]> {
+    const before = await readCache()
+    if (before.size === 0) return []
+    const now = await currentPrints()
+    const missingFrom = (a: Map<string, string>, b: Map<string, string>) => new Map([...a].filter(([path]) => !b.has(path)))
+    const matched = matchRenames(missingFrom(before, now), missingFrom(now, before))
+    const ids = new Map([...idsByPath()].map(([path, id]) => [pathKey(path), id]))
+    return [...matched].map(([from, to]) => ({ id: ids.get(to)!, from: linkPath(from) }))
+  }
+
+  // Pairs notes that went with notes that came, for those another tool renamed or moved.
+  async function findMoves(gone: string[], added: { notes: Note[]; folders: Folder[] }, renames: Stale['renames']) {
+    const allFolders = new Map([...folders, ...added.folders.map((f) => [f.id, f] as const)])
+    const addedByPath = new Map(added.notes.map((n) => [pathKey(notePath('', n, allFolders)), n]))
+    const goneByPath = new Map(gone.map((id) => [pathKey(notePath('', notes.get(id)!, folders)), id]))
+    const vanished = new Map(await Promise.all([...goneByPath].map(async ([path, id]) => [path, await printOf(notes.get(id)!)] as const)))
+    const appeared = new Map(await Promise.all([...addedByPath].map(async ([path, n]) => [path, await fingerprint(n.content)] as const)))
+    return [...matchRenames(vanished, appeared, renames)].map(([from, to]) => ({
+      id: goneByPath.get(from)!,
+      from: linkPath(from),
+      now: addedByPath.get(to)!,
+    }))
+  }
+
   async function findOutsideChanges(changed: Stale): Promise<OutsideChanges> {
     const listing = await listDir(vault)
     const folderIds = new Map([...folders.keys()].map((id) => [folderPath('', id, folders), id]))
-    const noteIds = new Map([...notes].map(([id, n]) => [notePath('', n, folders), id]))
+    const noteIds = idsByPath()
     const added = await readUnknown(vault, listing, folderIds, noteIds)
     const listed = new Set([...listing.folders, ...listing.notes])
 
@@ -230,10 +315,16 @@ export function createTauriAdapter(vault: string): VaultAdapter {
       const known = notes.get(id)!
       return { id, known: known.body, stored: toLf(partsOf(await readTextFile(vault + path), known).body) }
     }))
+    const gone = [...noteIds].filter(([path]) => !listed.has(path)).map(([, id]) => id)
+    const moves = await findMoves(gone, added, changed.renames)
+    const movedIds = new Set(moves.map((m) => m.id))
+    const arrivals = new Set(moves.map((m) => m.now))
+    for (const { id, now } of moves) current.push({ id, known: notes.get(id)!.body, stored: now.content })
     return {
-      addedNotes: added.notes,
+      addedNotes: added.notes.filter((n) => !arrivals.has(n)),
       addedFolders: added.folders,
-      removedNotes: [...noteIds].filter(([path]) => !listed.has(path)).map(([, id]) => ({ id, known: notes.get(id)!.body })),
+      removedNotes: gone.filter((id) => !movedIds.has(id)).map((id) => ({ id, known: notes.get(id)!.body })),
+      movedNotes: moves.map(({ id, from, now }) => ({ id, from, title: now.title, folderId: now.folderId })),
       removedFolders: [...folderIds].filter(([path]) => !listed.has(path)).map(([, id]) => id),
       changedNotes: current.filter((n) => n.stored !== n.known),
     }
@@ -242,7 +333,7 @@ export function createTauriAdapter(vault: string): VaultAdapter {
   async function reportOutsideChanges(apply: (changes: OutsideChanges) => Set<string>) {
     if (!loaded) return
     const changed = stale
-    stale = { notes: new Set(), trees: new Set() }
+    stale = nothingStale()
     let changes: OutsideChanges
     try {
       changes = await findOutsideChanges(changed)
@@ -250,6 +341,7 @@ export function createTauriAdapter(vault: string): VaultAdapter {
       // Look at these again with the next event
       for (const path of changed.notes) stale.notes.add(path)
       for (const path of changed.trees) stale.trees.add(path)
+      stale.renames.unshift(...changed.renames)
       throw e
     }
     if (Object.values(changes).every((list) => list.length === 0)) return
@@ -259,6 +351,8 @@ export function createTauriAdapter(vault: string): VaultAdapter {
     for (const { id } of changes.removedNotes) if (!left.has(id)) notes.delete(id)
     for (const id of changes.removedFolders) if (!left.has(id)) folders.delete(id)
     remember({ notes: changes.addedNotes, folders: changes.addedFolders })
+    for (const { id, title, folderId } of changes.movedNotes) Object.assign(notes.get(id)!, { title, folderId })
+    await updateCache()
   }
 
   // Each operation reads the maps above, awaits disk calls, then updates the maps. The
@@ -270,7 +364,7 @@ export function createTauriAdapter(vault: string): VaultAdapter {
       notes = new Map()
       remember(scanned)
       loaded = true
-      return scanned
+      return { ...scanned, movedNotes: await movedSinceLastRun() }
     },
 
     async saveNote(note: Note, replacing?: string) {
@@ -342,12 +436,18 @@ export function createTauriAdapter(vault: string): VaultAdapter {
   }
 
   const serialized = createSerialQueue()
+  // The cache is part of the operation, so it is up to date when the window closes after a save
+  const cached = <T>(op: () => Promise<T>) => serialized(async () => {
+    const result = await op()
+    await updateCache()
+    return result
+  })
   return {
-    loadAll: () => serialized(() => ops.loadAll()),
-    saveNote: (note, replacing) => serialized(() => ops.saveNote(note, replacing)),
-    deleteNote: (id) => serialized(() => ops.deleteNote(id)),
-    saveFolder: (folder) => serialized(() => ops.saveFolder(folder)),
-    deleteFolder: (id) => serialized(() => ops.deleteFolder(id)),
+    loadAll: () => cached(() => ops.loadAll()),
+    saveNote: (note, replacing) => cached(() => ops.saveNote(note, replacing)),
+    deleteNote: (id) => cached(() => ops.deleteNote(id)),
+    saveFolder: (folder) => cached(() => ops.saveFolder(folder)),
+    deleteFolder: (id) => cached(() => ops.deleteFolder(id)),
     countHiddenFiles: (folderId) => serialized(() => ops.countHiddenFiles(folderId)),
 
     watch(apply, onError) {

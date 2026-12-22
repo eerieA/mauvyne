@@ -95,7 +95,7 @@ The vault folder is the database: no index file, no Lichra-specific frontmatter.
 
 **Verify:** a vault with only plain `.md` files and folders loads correctly; renaming or moving a note in Finder/VS Code shows up under its new name on next load; frontmatter written by another tool survives a Lichra save; invalid and duplicate titles are warned about; a rename onto a file created outside Lichra is refused and leaves both files unchanged, while a case-only rename works; a save that fails partway leaves the old text intact; deleting a folder that holds an image warns first, and the folder can be restored whole from the OS trash; `id`, `title` and `updatedAt` written by another tool survive a save, and a note saved without frontmatter has none.
 
-### Phase 5 - Tauri desktop improvements
+### Phase 5 - Tauri desktop improvements (completed)
 
 **Config to change vault** - add a settings screen (or menu item) that calls the Tauri folder picker and updates `vaultPath` in `lichra-prefs.json`. On confirmation, recreate the adapter and store from the new vault and clear open tabs and the `EditorState` cache.
 

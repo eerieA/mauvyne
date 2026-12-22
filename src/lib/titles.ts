@@ -37,7 +37,6 @@ export function nameProblem(name: string): string | null {
 }
 
 // Hidden files are other tools' own, such as the `._Note.md` copies macOS leaves on shared drives.
-// Tauri also refuses to open them on macOS and Linux, which would stop the whole vault loading.
 export function isSkippedFile(name: string): boolean {
   return name.startsWith('.')
 }
