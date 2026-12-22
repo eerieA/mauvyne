@@ -37,6 +37,7 @@
 | 31 | Deleting the selected folder left it selected, so the next new note belonged to a folder that no longer existed | The sidebar clears the selection when the folder is gone (`Sidebar.tsx`) |
 | 32 | Deletes on desktop were permanent, and a folder's went through without a word about files in it that Lichra doesn't show | Deletes go to the OS trash, and the confirmation says how many such files there are (`vault.rs`, `FolderTree.tsx`) |
 | 33 | A note or folder left the sidebar even when deleting it failed, and came back on the next load | The store puts it back when storage refuses the delete (`notes.ts`) |
+| 34 | Text typed within 300 ms of closing the desktop window was lost | The window closes only after the store has saved everything (`App.tsx`) |
 
 ## Open
 
@@ -46,6 +47,13 @@
 Its owner archived the repository and plans no more fixes, security fixes included. 5.4.2 is the final release, and no maintained successor was found. Lichra calls it in one place, `trash_vault_item`.
 
 **Planned fix:** switch when a maintained successor appears. A replacement must fail when an item can't go to the trash: on Windows, the usual `IFileOperation` delete removes such an item permanently instead.
+
+---
+
+### Quitting without a window close can lose the last edit
+**File:** `src/App.tsx`
+
+Saving before exit relies on Tauri's close-requested event. Cmd+Q on macOS and signing out or shutting down on Windows end the app without that event, and browser mode has no equivalent, so text typed in the last 300 ms before any of these is lost.
 
 ---
 

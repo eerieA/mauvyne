@@ -7,6 +7,7 @@
   ],
   "permissions": [
     "core:default",
+    "core:window:allow-destroy",
     "fs:read-all",
     "fs:write-all",
     "dialog:allow-open",

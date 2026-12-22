@@ -61,6 +61,10 @@ The app identifier `dev.lichra.app` is set in `src-tauri/tauri.conf.json`. The r
 
 The screen shown when a vault can't be opened offers the same picker. A folder picked in the dialog stays accessible to the webview until Lichra closes, even after changing to another vault.
 
+### Closing the window (desktop)
+
+`saveAndClose` in `src/App.tsx` holds the window open, blocks editing, and saves everything before closing. If something can't be saved, the user chooses between keeping the window open and closing without it. The webview closes the window itself, which is why the capability includes `core:window:allow-destroy`.
+
 ## Known issues & tech debt
 
 See [tech-debt.md](tech-debt.md) for a prioritised list of issues to address before implementing new features.

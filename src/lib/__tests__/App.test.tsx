@@ -11,7 +11,26 @@ const tauri = vi.hoisted(() => ({
   unreadable: new Set<string>(),
   readOnly: false,
   rememberFails: false,
+  requestClose: undefined as (() => void) | undefined,
 }))
+
+// Closes the window by itself unless the handler prevents it, as Tauri does
+vi.mock('@tauri-apps/api/window', () => {
+  const destroy = async () => { tauri.log.push('destroy') }
+  return {
+    getCurrentWindow: () => ({
+      destroy,
+      onCloseRequested: async (handler: (event: { preventDefault(): void }) => void | Promise<void>) => {
+        tauri.requestClose = async () => {
+          let prevented = false
+          await handler({ preventDefault: () => { prevented = true } })
+          if (!prevented) await destroy()
+        }
+        return () => { tauri.requestClose = undefined }
+      },
+    }),
+  }
+})
 
 vi.mock('../storage-tauri', () => ({
   savedVaultPath: async () => tauri.saved,
@@ -65,6 +84,7 @@ function type(content: string) {
 async function start(expected = 'Note in /old') {
   dispose = render(() => <App />, document.body)
   await vi.waitFor(() => expect(text()).toContain(expected))
+  await vi.waitFor(() => expect(tauri.requestClose).toBeDefined())
   tauri.log.length = 0
 }
 
@@ -170,5 +190,61 @@ describe('changing the vault', () => {
     dispose = render(() => <Sidebar store={store} onOpenTab={() => {}} vaultPath={null} onChangeVault={() => {}} />, document.body)
     expect(button('+ Note')).toBeDefined()
     expect(button('Change vault')).toBeUndefined()
+  })
+})
+
+describe('closing the window', () => {
+  const destroyed = () => vi.waitFor(() => expect(tauri.log).toContain('destroy'))
+  const asked = () => vi.waitFor(() => expect(text()).toContain('Close without saving?'))
+
+  it('saves a pending edit first, once, however often close is asked for', async () => {
+    await start()
+    type('just typed')
+    tauri.requestClose!()
+    tauri.requestClose!()
+    expect(blocked()).toBe(true)
+
+    await destroyed()
+    expect(tauri.log).toEqual(['save /old: just typed', 'destroy'])
+  })
+
+  it('closes when no vault could be opened', async () => {
+    tauri.unreadable.add('/old')
+    await start('Could not open the vault: unreadable')
+    tauri.requestClose!()
+
+    await destroyed()
+  })
+
+  it('stays open with the text when it cannot be saved, and can close later', async () => {
+    await start()
+    tauri.readOnly = true
+    type('unsaved')
+    tauri.requestClose!()
+
+    await asked()
+    expect(text()).toContain('Could not save "Note in /old": read-only')
+    expect(tauri.log).toEqual([])
+    button('Keep open')!.click()
+    expect(text()).not.toContain('Close without saving?')
+    expect(blocked()).toBe(false)
+    expect(document.querySelector('textarea')!.value).toBe('unsaved')
+
+    tauri.readOnly = false
+    tauri.requestClose!()
+    await destroyed()
+    expect(tauri.log).toEqual(['save /old: unsaved', 'destroy'])
+  })
+
+  it('closes without saving when told to', async () => {
+    await start()
+    tauri.readOnly = true
+    type('unsaved')
+    tauri.requestClose!()
+
+    await asked()
+    button('Close anyway')!.click()
+    await destroyed()
+    expect(tauri.log).toEqual(['destroy'])
   })
 })

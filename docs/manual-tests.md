@@ -145,3 +145,14 @@ Use two scratch vaults with different notes.
 - Mark a note's file read-only, edit that note, and change vault. Verify the banner says "Could not change vault" and names the note, and that your text is still in the editor. Clear the read-only flag, change vault again, and verify it works and the text was saved.
 - Close Lichra, rename the vault folder, and start Lichra. Verify the error screen has a **Choose a vault folder** button, and that picking the renamed folder opens it.
 - Run `npm run dev` and verify the browser shows no **Change vault**.
+
+## 18. Closing the window
+
+Desktop app, with a scratch vault.
+
+- Type in a note and close the window straight away with its `×` button. Verify the note's file holds everything you typed. Do the same with Alt+F4.
+- Close the window without having changed anything. Verify it closes at once.
+- Mark a note's file read-only, edit that note, and close the window. Verify a "Close without saving?" question names the note and the window stays open. Choose **Keep open** and verify your text is still there and you can type.
+- Clear the read-only flag and close the window. Verify it closes and the text was saved.
+- Repeat with the read-only flag, and choose **Close anyway**. Verify the window closes and the file is unchanged. Clear the flag afterwards.
+- Close the window while the "Could not open the vault" screen shows (rename the vault folder before starting Lichra). Verify it closes. Restore the folder's name afterwards.

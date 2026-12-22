@@ -1,4 +1,4 @@
-import { createSignal, createEffect, createMemo, Show } from 'solid-js'
+import { createSignal, createEffect, createMemo, onCleanup, Show } from 'solid-js'
 import pinIcon from './assets/icons/pin.svg'
 import Editor from './editor/Editor'
 import TabStrip from './editor/TabStrip'
@@ -16,8 +16,9 @@ const LARGE_NOTE_THRESHOLD = 50_000
 
 const isTauri = () => '__TAURI_INTERNALS__' in window
 
-// Loaded only on desktop, because it imports the Tauri plugins
+// Loaded only on desktop, because they need Tauri
 const tauriStorage = () => import('./lib/storage-tauri')
+const tauriWindow = () => import('@tauri-apps/api/window')
 
 interface OpenVault {
   store: NotesStore
@@ -36,6 +37,9 @@ export default function App() {
   const [vault, setVault] = createSignal<OpenVault>()
   const [openError, setOpenError] = createSignal<string>()
   const [changing, setChanging] = createSignal(false)
+  const [closing, setClosing] = createSignal(false)
+  // Why saving failed while closing, until the user chooses what to do
+  const [closeProblem, setCloseProblem] = createSignal<string>()
 
   async function openVaultAt(path: string) {
     const { createTauriAdapter } = await tauriStorage()
@@ -82,13 +86,59 @@ export default function App() {
     }
   }
 
+  async function destroyWindow() {
+    try {
+      const { getCurrentWindow } = await tauriWindow()
+      await getCurrentWindow().destroy()
+    } catch (e) {
+      keepOpen()
+      vault()?.store.reportError('Could not close the window', e)
+    }
+  }
+
+  // Closes only once everything is saved. If something can't be, the user decides.
+  async function saveAndClose() {
+    if (closing()) return
+    setClosing(true)
+    try {
+      await vault()?.store.flush()
+    } catch (e) {
+      setCloseProblem(messageOf(e))
+      return
+    }
+    await destroyWindow()
+  }
+
+  function keepOpen() {
+    setCloseProblem(undefined)
+    setClosing(false)
+  }
+
+  // Without this listener the window still closes, but edits from the last moment are not saved
+  async function listenForClose() {
+    let disposed = false
+    let unlisten: (() => void) | undefined
+    onCleanup(() => {
+      disposed = true
+      unlisten?.()
+    })
+    const { getCurrentWindow } = await tauriWindow()
+    unlisten = await getCurrentWindow().onCloseRequested((event) => {
+      event.preventDefault()  // Tauri would otherwise close the window as soon as this returns
+      saveAndClose()
+    })
+    if (disposed) unlisten()
+  }
+
   openAtLaunch().catch((e) => {
     console.error('Could not open the vault:', e)
     setOpenError(messageOf(e))
   })
+  if (isTauri()) listenForClose().catch((e) => console.error('Could not listen for the window closing:', e))
 
   return (
-    // Keyed, so another vault gets a new Workspace: tabs and editor states belong to one vault
+    <>
+    {/* Keyed, so another vault gets a new Workspace: tabs and editor states belong to one vault */}
     <Show
       when={vault()}
       keyed
@@ -104,16 +154,32 @@ export default function App() {
       }
     >
       {(open) => (
-        <Workspace store={open.store} vaultPath={open.path} changingVault={changing()} onChangeVault={changeVault} />
+        <Workspace store={open.store} vaultPath={open.path} blocked={changing() || closing()} onChangeVault={changeVault} />
       )}
     </Show>
+    {/* Outside the Workspace, which is blocked while this shows */}
+    <Show when={closeProblem()}>
+      {(problem) => (
+        <div class="modal-backdrop">
+          <div class="modal" role="alertdialog" aria-labelledby="close-prompt-title">
+            <p id="close-prompt-title">Close without saving?</p>
+            <p class="modal-detail">{problem()}. If you close now, unsaved changes are lost.</p>
+            <div class="modal-actions">
+              <button onClick={destroyWindow}>Close anyway</button>
+              <button class="modal-primary" onClick={keepOpen} autofocus>Keep open</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </Show>
+    </>
   )
 }
 
 interface WorkspaceProps {
   store: NotesStore
   vaultPath: string | null
-  changingVault: boolean
+  blocked: boolean  // no edits, while the vault is changing or the window is closing
   onChangeVault: () => void
 }
 
@@ -182,7 +248,7 @@ function Workspace(props: WorkspaceProps) {
   }
 
   return (
-    <div class="workspace" inert={props.changingVault}>
+    <div class="workspace" inert={props.blocked}>
       <Sidebar store={store} onOpenTab={openTab} vaultPath={props.vaultPath} onChangeVault={props.onChangeVault} />
       <div class="editor-pane">
         <Show when={openTabs().length > 0}>
