@@ -19,3 +19,13 @@ export function folderChain(
   }
   return chain
 }
+
+// The ids of the folder and of every folder inside it, at any depth.
+export function folderIdsWithin(folderId: string, folders: Iterable<Folder>): Set<string> {
+  const children = new Map<string | null, string[]>()
+  for (const f of folders) children.set(f.parentId, [...(children.get(f.parentId) ?? []), f.id])
+  const ids = new Set([folderId])
+  // A Set visits what is added during the loop, and adds a repeated id only once
+  for (const id of ids) for (const child of children.get(id) ?? []) ids.add(child)
+  return ids
+}

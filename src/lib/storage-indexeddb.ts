@@ -1,4 +1,5 @@
 import type { Folder, Note, StorageAdapter } from './storage'
+import { folderIdsWithin } from './folderPaths'
 
 const DB_NAME = 'lichra'
 const DB_VERSION = 2
@@ -100,7 +101,27 @@ export async function createIndexedDBAdapter(): Promise<StorageAdapter> {
     },
 
     async deleteFolder(id: string) {
-      await idbRequest(db.transaction('folders', 'readwrite').objectStore('folders').delete(id))
+      // One transaction, so a failure part way deletes nothing
+      const t = db.transaction(['notes', 'folders'], 'readwrite')
+      const done = new Promise<void>((resolve, reject) => {
+        t.oncomplete = () => resolve()
+        t.onabort = () => reject(t.error)
+      })
+      const notes = t.objectStore('notes')
+      const folders = t.objectStore('folders')
+      folders.getAll().onsuccess = (e) => {
+        for (const folderId of folderIdsWithin(id, (e.target as IDBRequest<Folder[]>).result)) {
+          folders.delete(folderId)
+          notes.index('byFolder').getAllKeys(folderId).onsuccess = (e) => {
+            for (const key of (e.target as IDBRequest<IDBValidKey[]>).result) notes.delete(key)
+          }
+        }
+      }
+      await done
+    },
+
+    async countHiddenFiles() {
+      return 0
     },
   }
 }

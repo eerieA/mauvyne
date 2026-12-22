@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { folderChain } from '../folderPaths'
+import { folderChain, folderIdsWithin } from '../folderPaths'
 import type { Folder } from '../storage'
 
 function folder(id: string, name: string, parentId: string | null = null): Folder {
@@ -39,5 +39,18 @@ describe('folderChain', () => {
 
   it('stops on a folder that is its own parent', () => {
     expect(names(folderChain('a', lookupIn([folder('a', 'one', 'a')])))).toEqual(['one'])
+  })
+})
+
+describe('folderIdsWithin', () => {
+  const f = (id: string, parentId: string | null) => ({ id, name: id, parentId })
+
+  it('finds the folder and everything below it, whatever the order', () => {
+    const folders = [f('c', 'b'), f('b', 'a'), f('a', null), f('x', null), f('d', 'a')]
+    expect([...folderIdsWithin('a', folders)].sort()).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('ends on a parent cycle', () => {
+    expect([...folderIdsWithin('a', [f('a', 'b'), f('b', 'a')])].sort()).toEqual(['a', 'b'])
   })
 })

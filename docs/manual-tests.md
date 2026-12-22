@@ -12,9 +12,11 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 
 ## 2. Note and folder deletion
 
-- Delete a root-level note. Verify it disappears from the sidebar and from disk.
+- Delete a root-level note. Verify it disappears from the sidebar and from disk, and is in the OS trash.
 - Delete a note inside a nested folder. Verify the folder remains.
-- Delete a folder that contains notes and subfolders. Verify the entire subtree is removed from disk.
+- Delete a folder that contains notes and subfolders. Verify the entire subtree is removed from disk, and that the OS trash holds the folder as one item. Restore it from there, restart Lichra, and verify everything in it is back.
+- Put an image and a `.git` folder holding one file into a folder. Right-click the folder and choose Delete. Verify the confirmation says it includes 2 files Lichra doesn't show. Press Escape or click away, and verify nothing was deleted.
+- On Windows, open Command Prompt (`cmd`, not PowerShell, whose `cd` doesn't hold the folder) and run `cd /d <folder>`, so that Windows can't move the folder. Then delete that folder in Lichra. Verify the banner shows an error, the folder and its notes come back in the sidebar, and they are all still on disk. Close Command Prompt, delete the folder again, and verify it goes to the trash.
 - Confirm the two-click confirmation is required for both note and folder deletion.
 
 ## 3. Note rename
@@ -92,6 +94,7 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 ## 12. Browser mode smoke test
 
 - Run `npm run dev` and open in browser.
+- Delete a folder that holds a note and a subfolder with a note. Reload the page and verify all of it is still gone and other notes remain.
 - Create folders and notes, verify they persist across page reload (IndexedDB).
 - Confirm wikilinks, autocomplete, search, and delete all work as in desktop mode.
 - Run sections 3 (sidebar behaviour only) and 15 as well. They are storage-agnostic.

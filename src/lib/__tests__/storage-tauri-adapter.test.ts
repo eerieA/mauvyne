@@ -95,6 +95,20 @@ const fs = vi.hoisted(() => {
 })
 
 vi.mock('@tauri-apps/plugin-fs', () => fs)
+// Stands in for the commands in `src-tauri/src/vault.rs`
+const trashed = vi.hoisted(() => [] as string[])
+const core = vi.hoisted(() => ({
+  async invoke(command: string, args: { path: string; except?: string[] }) {
+    if (command === 'trash_vault_item') {
+      await fs.remove(args.path, { recursive: true })
+      trashed.push(args.path)
+      return
+    }
+    if (command !== 'count_files') throw new Error(`unknown command: ${command}`)
+    return [...fs.files.keys()].filter((p) => p.startsWith(`${args.path}/`) && !args.except!.includes(p)).length
+  },
+}))
+vi.mock('@tauri-apps/api/core', () => core)
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: async () => null }))
 vi.mock('@tauri-apps/plugin-store', () => ({
   load: async () => ({ get: async () => '/vault', set: async () => {}, save: async () => {} }),
@@ -117,6 +131,7 @@ const noteFiles = () => [...fs.files.keys()].filter((p) => p.endsWith('.md'))
 beforeEach(async () => {
   vi.restoreAllMocks()
   fs.reset()
+  trashed.length = 0
   await fs.mkdir('/vault')
 })
 
@@ -222,17 +237,47 @@ describe('Tauri adapter file operations', () => {
     await adapter.deleteNote('a')
 
     expect(noteFiles()).toEqual(['/vault/B.md'])
+    expect(trashed).toEqual(['/vault/A.md'])
   })
 
-  it('deletes a folder with everything in it', async () => {
+  it('deletes a folder with everything in it, as one item', async () => {
     const adapter = await createTauriAdapter()
     await adapter.saveFolder(folder('f', 'Gone'))
+    await adapter.saveFolder({ id: 'g', name: 'Sub', parentId: 'f' })
+    await adapter.saveNote(note('deep', 'Deep', 'g'))
     await adapter.saveNote(note('in', 'In', 'f'))
     await adapter.saveNote(note('out', 'Out', null))
     await adapter.deleteFolder('f')
 
     expect(noteFiles()).toEqual(['/vault/Out.md'])
     expect(fs.dirs.has('/vault/Gone')).toBe(false)
+    expect(trashed).toEqual(['/vault/Gone'])
+  })
+
+  it('deletes nothing when the trash is unavailable, and can still save the note', async () => {
+    const adapter = await createTauriAdapter()
+    await adapter.saveFolder(folder('f', 'Work'))
+    await adapter.saveNote(note('n', 'Plan', 'f', 'v1'))
+    vi.spyOn(core, 'invoke').mockRejectedValue('no Recycle Bin on this drive')
+
+    await expect(adapter.deleteNote('n')).rejects.toBe('no Recycle Bin on this drive')
+    await expect(adapter.deleteFolder('f')).rejects.toBe('no Recycle Bin on this drive')
+    await adapter.saveNote(note('n', 'Plan', 'f', 'v2'))
+    expect([...fs.files]).toEqual([['/vault/Work/Plan.md', 'v2']])
+  })
+
+  it('counts the files in a folder that Lichra does not show', async () => {
+    await fs.mkdir('/vault/Work/.git')
+    for (const p of ['Work/Plan.md', 'Work/photo.png', 'Work/.git/config', 'other.png']) {
+      await fs.writeTextFile(`/vault/${p}`, '')
+    }
+    const adapter = await createTauriAdapter()
+    const { folders } = await adapter.loadAll()
+    expect(await adapter.countHiddenFiles(folders[0].id)).toBe(2)
+
+    // Created by another tool since the vault was loaded, so not in the sidebar either
+    await fs.writeTextFile('/vault/Work/New.md', '')
+    expect(await adapter.countHiddenFiles(folders[0].id)).toBe(3)
   })
 })
 

@@ -35,8 +35,19 @@
 | 29 | A crash during a save could truncate the note, and a rename or a new note could overwrite a file another tool had created | Saves go through a temporary file and a rename, and a name already taken on disk is refused (`storage-tauri.ts`) |
 | 30 | A save still pending when its note was renamed used the old title, renaming the file back | `scheduleSave` reads the note when its timer fires (`notes.ts`) |
 | 31 | Deleting the selected folder left it selected, so the next new note belonged to a folder that no longer existed | The sidebar clears the selection when the folder is gone (`Sidebar.tsx`) |
+| 32 | Deletes on desktop were permanent, and a folder's went through without a word about files in it that Lichra doesn't show | Deletes go to the OS trash, and the confirmation says how many such files there are (`vault.rs`, `FolderTree.tsx`) |
+| 33 | A note or folder left the sidebar even when deleting it failed, and came back on the next load | The store puts it back when storage refuses the delete (`notes.ts`) |
 
 ## Open
+
+### The `trash` crate is archived
+**File:** `src-tauri/Cargo.toml`, `src-tauri/src/vault.rs`
+
+Its owner archived the repository and plans no more fixes, security fixes included. 5.4.2 is the final release, and no maintained successor was found. Lichra calls it in one place, `trash_vault_item`.
+
+**Planned fix:** switch when a maintained successor appears. A replacement must fail when an item can't go to the trash: on Windows, the usual `IFileOperation` delete removes such an item permanently instead.
+
+---
 
 ### Bare file names render as links
 **File:** `src/lib/markdown.ts`

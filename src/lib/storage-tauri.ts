@@ -1,8 +1,10 @@
+import { invoke } from '@tauri-apps/api/core'
 import { readTextFile, writeTextFile, remove, mkdir, readDir, exists, rename, stat } from '@tauri-apps/plugin-fs'
 import { open as openDialog } from '@tauri-apps/plugin-dialog'
 import { load as loadStore } from '@tauri-apps/plugin-store'
 import type { StorageAdapter, Note, Folder } from './storage'
 import { replaceBody, splitFrontmatter, toLf } from './frontmatter'
+import { folderIdsWithin } from './folderPaths'
 import { createSerialQueue } from './serialQueue'
 import { isSkippedFile, isSkippedFolder } from './titles'
 import { folderPath, notePath } from './vaultPaths'
@@ -83,6 +85,11 @@ async function replaceFile(path: string, text: string): Promise<void> {
   }
 }
 
+// A folder goes as one item, so it can be restored whole. See `src-tauri/src/vault.rs`.
+function moveToTrash(path: string): Promise<void> {
+  return invoke('trash_vault_item', { path })
+}
+
 // Whether something other than `source` is at `target`. `source` is the path about to move there, if any.
 async function isOccupied(target: string, source: string | null): Promise<boolean> {
   if (target === source || !(await exists(target))) return false
@@ -157,7 +164,7 @@ export async function createTauriAdapter(): Promise<StorageAdapter & { vaultPath
       const known = notes.get(id)
       if (!known) return
       const path = await ifExists(notePath(vault, known, folders))
-      if (path !== null) await remove(path)
+      if (path !== null) await moveToTrash(path)
       notes.delete(id)
     },
 
@@ -175,8 +182,19 @@ export async function createTauriAdapter(): Promise<StorageAdapter & { vaultPath
     async deleteFolder(id: string) {
       if (!folders.has(id)) return
       const path = await ifExists(folderPath(vault, id, folders))
-      if (path !== null) await remove(path, { recursive: true })
-      folders.delete(id)
+      if (path !== null) await moveToTrash(path)
+      const gone = folderIdsWithin(id, folders.values())
+      for (const [noteId, { folderId }] of notes) if (folderId !== null && gone.has(folderId)) notes.delete(noteId)
+      for (const folderId of gone) folders.delete(folderId)
+    },
+
+    async countHiddenFiles(folderId: string) {
+      if (!folders.has(folderId)) return 0
+      const path = await ifExists(folderPath(vault, folderId, folders))
+      if (path === null) return 0
+      const within = folderIdsWithin(folderId, folders.values())
+      const shown = [...notes.values()].filter((n) => n.folderId !== null && within.has(n.folderId))
+      return invoke<number>('count_files', { path, except: shown.map((n) => notePath(vault, n, folders)) })
     },
   }
 
@@ -188,5 +206,6 @@ export async function createTauriAdapter(): Promise<StorageAdapter & { vaultPath
     deleteNote: (id) => serialized(() => ops.deleteNote(id)),
     saveFolder: (folder) => serialized(() => ops.saveFolder(folder)),
     deleteFolder: (id) => serialized(() => ops.deleteFolder(id)),
+    countHiddenFiles: (folderId) => serialized(() => ops.countHiddenFiles(folderId)),
   }
 }

@@ -1,6 +1,7 @@
-import { createSignal } from 'solid-js'
+import { batch, createSignal } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import type { Note, Folder, StorageAdapter } from './storage'
+import { folderIdsWithin } from './folderPaths'
 import { linkIndex, planLinkUpdates, type LinkIndex } from './wikilinks'
 import { freeTitle, isSkippedFolder, nameProblem, sameTitle } from './titles'
 
@@ -64,15 +65,19 @@ export function createNotesStore(adapter: StorageAdapter) {
   // The latest storage failure, shown to the user until dismissed
   const [storageError, setStorageError] = createSignal<string | null>(null)
 
-  // Every adapter call except loadAll goes through here, so a failed write is reported
+  function reportError(action: string, e: unknown) {
+    console.error(`${action}:`, e)
+    setStorageError(`${action}: ${e instanceof Error ? e.message : String(e)}`)
+  }
+
+  // Every adapter write goes through here, so a failed write is reported
   // instead of lost. The returned promise never rejects, so callers need not await it: it
   // resolves to whether the write succeeded.
   function track(action: string, write: Promise<unknown>): Promise<boolean> {
     return write.then(
       () => true,
       (e) => {
-        console.error(`${action}:`, e)
-        setStorageError(`${action}: ${e instanceof Error ? e.message : String(e)}`)
+        reportError(action, e)
         return false
       },
     )
@@ -337,31 +342,59 @@ export function createNotesStore(adapter: StorageAdapter) {
     return true
   }
 
-  async function deleteNote(id: string) {
+  // Takes notes and folders out of the store before storage deletes them, so nothing can edit them
+  // meanwhile. Returns a function that puts them back, for when storage refuses.
+  function takeOut(noteIds: Set<string>, folderIds: Set<string>): () => void {
+    const takenNotes = notes.filter((n) => noteIds.has(n.id)).map((n) => ({ ...n }))
+    const takenFolders = folders.filter((f) => folderIds.has(f.id)).map((f) => ({ ...f }))
+    const unsaved = takenNotes.filter((n) => saveTimers.has(n.id))
     // A save still pending would write the deleted note back to storage.
-    clearTimeout(saveTimers.get(id))
-    saveTimers.delete(id)
-    const note = notes.find((n) => n.id === id)
-    if (note) removeNoteFromIndex({ ...note })
-    setNotes((ns) => ns.filter((n) => n.id !== id))
-    await track(`Could not delete "${note?.title ?? id}"`, adapter.deleteNote(id))
-    if (currentId() === id) {
-      setCurrentId(notes.length > 0 ? notes[0].id : null)
+    for (const { id } of unsaved) {
+      clearTimeout(saveTimers.get(id))
+      saveTimers.delete(id)
     }
+    const openId = currentId()
+    batch(() => {
+      setNotes((ns) => ns.filter((n) => !noteIds.has(n.id)))
+      setFolders((fs) => fs.filter((f) => !folderIds.has(f.id)))
+      rebuildIndex()
+      if (openId !== null && noteIds.has(openId)) setCurrentId(notes[0]?.id ?? null)
+    })
+    const openIdAfter = currentId()
+
+    return () => batch(() => {
+      setNotes((ns) => [...ns, ...takenNotes])
+      setFolders((fs) => [...fs, ...takenFolders])
+      rebuildIndex()
+      for (const { id } of unsaved) scheduleSave(id)
+      if (currentId() === openIdAfter) setCurrentId(openId)  // unless the user has opened another note since
+    })
   }
 
-  // Recursively deletes a folder and all its descendant folders and notes
+  async function deleteNote(id: string) {
+    const title = getNoteById(id)?.title ?? id
+    const putBack = takeOut(new Set([id]), new Set())
+    if (!(await track(`Could not delete "${title}"`, adapter.deleteNote(id)))) putBack()
+  }
+
+  // Deletes the folder with everything in it.
   async function deleteFolder(id: string) {
-    const childIds = getChildFolders(id).map((f) => f.id)
-    for (const childId of childIds) await deleteFolder(childId)
+    const name = getFolderById(id)?.name ?? id
+    const folderIds = folderIdsWithin(id, folders)
+    const noteIds = notes.filter((n) => n.folderId !== null && folderIds.has(n.folderId)).map((n) => n.id)
+    const putBack = takeOut(new Set(noteIds), folderIds)
+    if (!(await track(`Could not delete folder "${name}"`, adapter.deleteFolder(id)))) putBack()
+  }
 
-    const notesHere = getNotesInFolder(id)
-    for (const note of notesHere) await deleteNote(note.id)
-
-    const folder = folders.find((f) => f.id === id)
-    if (folder) removeFolderFromIndex({ ...folder })
-    setFolders((fs) => fs.filter((f) => f.id !== id))
-    await track(`Could not delete folder "${folder?.name ?? id}"`, adapter.deleteFolder(id))
+  // How many files deleting the folder would delete that Lichra doesn't show, or null, with the
+  // error shown, if that can't be found out.
+  async function countHiddenFiles(folderId: string): Promise<number | null> {
+    try {
+      return await adapter.countHiddenFiles(folderId)
+    } catch (e) {
+      reportError(`Could not check what is in "${getFolderById(folderId)?.name ?? folderId}"`, e)
+      return null
+    }
   }
 
   function getNoteById(id: string): Note | undefined {
@@ -401,6 +434,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     renameFolder,
     deleteNote,
     deleteFolder,
+    countHiddenFiles,
     getNoteById,
     navigateToNote,
     linkPrompt,

@@ -12,7 +12,7 @@ A fast, local-first Markdown workspace. Write and link notes with immediate visu
 - **Title search**: real-time filter by note title in the sidebar; double-click a result to reveal it in the folder tree
 - **Auto-save**: debounced at 300ms after last keystroke
 - **Inline rename**: double-click any note to rename it in place; warns if the title is taken or can't be a file name
-- **Safe delete**: two-click confirmation on note and folder deletion
+- **Safe delete**: two-click confirmation on note and folder deletion, which says how many files Lichra doesn't show are in a folder; on desktop, deleted items go to the OS trash
 - **Editor breadcrumb**: shows the current note's folder path above the editor
 
 ## Running

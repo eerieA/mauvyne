@@ -1,3 +1,5 @@
+mod vault;
+
 use tauri_plugin_fs::FsExt;
 use tauri_plugin_store::StoreExt;
 
@@ -23,6 +25,7 @@ pub fn run() {
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_dialog::init())
     .plugin(tauri_plugin_store::Builder::default().build())
+    .invoke_handler(tauri::generate_handler![vault::trash_vault_item, vault::count_files])
     .setup(|app| {
       if cfg!(debug_assertions) {
         app.handle().plugin(

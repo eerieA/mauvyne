@@ -61,6 +61,7 @@ const FolderNode: Component<NodeProps> = (props) => {
 
   const [contextMenu, setContextMenu] = createSignal<ContextMenuState | null>(null)
   const [deletePending, setDeletePending] = createSignal(false)
+  const [hiddenFiles, setHiddenFiles] = createSignal(0)
   const [editing, setEditing] = createSignal(false)
   const [draft, setDraft] = createSignal('')
 
@@ -95,13 +96,24 @@ const FolderNode: Component<NodeProps> = (props) => {
     setDeletePending(false)
   }
 
-  function handleDelete() {
+  async function handleDelete() {
     if (deletePending()) {
       props.store.deleteFolder(props.folderId!)
       closeContextMenu()
-    } else {
-      setDeletePending(true)
+      return
     }
+    const menu = contextMenu()
+    const count = await props.store.countHiddenFiles(props.folderId!)
+    if (contextMenu() !== menu) return  // closed, or opened again, while counting
+    if (count === null) return closeContextMenu()  // the store shows the error
+    setHiddenFiles(count)
+    setDeletePending(true)
+  }
+
+  function confirmLabel() {
+    const n = hiddenFiles()
+    if (n === 0) return 'Confirm delete?'
+    return `Confirm delete? Includes ${n} ${n === 1 ? 'file' : 'files'} Lichra doesn't show`
   }
 
   return (
@@ -153,7 +165,7 @@ const FolderNode: Component<NodeProps> = (props) => {
                 class={`context-menu-item${deletePending() ? ' danger' : ''}`}
                 onClick={handleDelete}
               >
-                {deletePending() ? 'Confirm delete?' : `Delete "${props.label}"`}
+                {deletePending() ? confirmLabel() : `Delete "${props.label}"`}
               </button>
             </div>
           </>

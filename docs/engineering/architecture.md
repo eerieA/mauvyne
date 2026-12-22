@@ -43,6 +43,8 @@ Lichra writes no metadata of its own. Frontmatter already in a file is kept exac
 
 A save writes `<title>.md.lichra-tmp` next to the note and renames it over the note. A crash can leave that temporary file behind; it is never loaded as a note.
 
+Deleting a note or folder moves it to the OS trash through a command in `src-tauri/src/vault.rs`, which accepts only paths inside the vault. A folder goes as one item. If the trash can't take the item, nothing is deleted.
+
 ### Vault path persistence (desktop)
 
 On first launch the user picks a vault folder. That choice is saved by `@tauri-apps/plugin-store` in a file called `lichra-prefs.json` under the key `vaultPath`. The file lives in the OS app-data directory:
@@ -75,7 +77,7 @@ See [tech-debt.md](tech-debt.md) for a prioritised list of issues to address bef
 
 **Title-based wikilinks**: links are stored as `[[Title]]` (Obsidian syntax: `[[folder/Title]]` for non-unique titles, `[[Title|shown text]]`, `[[Title#Heading]]`) instead of `[[uuid]]`, so the vault's links work in other tools. Links are parsed by a markdown-it inline rule rather than a regex over rendered HTML. A bare title matching several notes renders as ambiguous instead of picking one. Renaming a note or folder, or creating a note that makes a bare link ambiguous, asks before rewriting the links affected.
 
-**Filesystem as source of truth (Tauri)**: the vault is plain Markdown plus folders, with no index file or Lichra-specific frontmatter (see *Storage* above). The GUI warns about titles that can't be file names or that collide within a folder. Deleting sends notes and folders to the OS trash.
+**Filesystem as source of truth (Tauri)**: the vault is plain Markdown plus folders, with no index file or Lichra-specific frontmatter (see *Storage* above). The GUI warns about titles that can't be file names or that collide within a folder.
 
 **Config to change vault (Tauri)**: provide UI to change the previously selected vault folder. On confirmation, recreate the adapter and store from the new vault path and clear open tabs and cached editor states.
 

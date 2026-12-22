@@ -97,6 +97,7 @@ describe('createNotesStore save scheduling', () => {
       deleteNote: async () => {},
       saveFolder: async () => {},
       deleteFolder: async () => {},
+      countHiddenFiles: async () => 0,
     }
     const store = createNotesStore(adapter)
     await store.load()
@@ -118,6 +119,7 @@ describe('createNotesStore save scheduling', () => {
       deleteNote: async () => {},
       saveFolder: async () => {},
       deleteFolder: async () => {},
+      countHiddenFiles: async () => 0,
     }
     return { adapter, saved }
   }
@@ -281,7 +283,7 @@ describe('createNotesStore save scheduling', () => {
 
   function failingAdapter(notes: Note[], folders: Folder[] = []): StorageAdapter {
     const fail = async () => { throw new Error('disk full') }
-    return { loadAll: async () => ({ notes, folders }), saveNote: fail, deleteNote: fail, saveFolder: fail, deleteFolder: fail }
+    return { loadAll: async () => ({ notes, folders }), saveNote: fail, deleteNote: fail, saveFolder: fail, deleteFolder: fail, countHiddenFiles: fail }
   }
 
   it('reports a failed scheduled save with the note title', async () => {
@@ -360,6 +362,59 @@ describe('createNotesStore save scheduling', () => {
     await store.deleteNote('a')
     store.dismissStorageError()
     expect(store.storageError()).toBeNull()
+  })
+
+  it('deletes a folder with one adapter call that covers everything inside', async () => {
+    const { adapter } = recordingAdapter(
+      [note('in', 'In', 'f'), note('deep', 'Deep', 'g'), note('out', 'Out')],
+      [folder('f', 'F'), folder('g', 'G', 'f'), folder('h', 'H')],
+    )
+    const deleted: string[] = []
+    const store = createNotesStore({
+      ...adapter,
+      deleteNote: async (id) => { deleted.push(`note ${id}`) },
+      deleteFolder: async (id) => { deleted.push(`folder ${id}`) },
+    })
+    await store.load()
+
+    await store.deleteFolder('f')
+    expect(deleted).toEqual(['folder f'])
+    expect(store.notes.map((n) => n.id)).toEqual(['out'])
+    expect(store.getChildFolders(null).map((f) => f.id)).toEqual(['h'])
+    expect(store.currentId()).toBe('out')
+  })
+
+  it('puts back what storage refuses to delete, with the open note and its unsaved edit', async () => {
+    vi.useFakeTimers()
+    const inFolder = [note('a', 'Alpha', 'f', 2), note('b', 'Beta', null, 1)]
+    const saved: string[] = []
+    const store = createNotesStore({
+      ...failingAdapter(inFolder, [folder('f', 'F')]),
+      saveNote: async (n) => { saved.push(n.content) },
+    })
+    await store.load()
+    store.updateContent('a', 'edit')
+
+    await store.deleteFolder('f')
+    expect(store.getChildFolders(null).map((f) => f.name)).toEqual(['F'])
+    expect(store.getNotesInFolder('f').map((n) => n.title)).toEqual(['Alpha'])
+    expect(store.currentId()).toBe('a')
+    expect(store.storageError()).toBe('Could not delete folder "F": disk full')
+
+    await store.deleteNote('a')
+    expect(store.getNotesInFolder('f').map((n) => n.title)).toEqual(['Alpha'])
+
+    vi.advanceTimersByTime(300)
+    vi.useRealTimers()
+    expect(saved).toEqual(['edit'])
+  })
+
+  it('reports hidden files it cannot count instead of calling the folder safe to delete', async () => {
+    const store = createNotesStore(failingAdapter([], [folder('f', 'F')]))
+    await store.load()
+
+    expect(await store.countHiddenFiles('f')).toBeNull()
+    expect(store.storageError()).toBe('Could not check what is in "F": disk full')
   })
 
   it('drops the pending save of a deleted note', async () => {
