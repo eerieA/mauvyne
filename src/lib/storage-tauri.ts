@@ -14,24 +14,26 @@ const VAULT_KEY = 'vaultPath'
 
 // ── Vault path ─────────────────────────────────────────────────────────────
 
-async function getOrPickVaultPath(): Promise<string> {
-  const store = await loadStore(STORE_FILE)
-  const saved = await store.get<string>(VAULT_KEY)
-  if (saved) return saved
+export async function savedVaultPath(): Promise<string | undefined> {
+  return (await loadStore(STORE_FILE)).get<string>(VAULT_KEY)
+}
 
-  // The fs capability allows no paths of its own. `recursive` makes the dialog allow the
-  // chosen folder and everything in it for this session; on later launches the Rust setup
-  // in `src-tauri/src/lib.rs` allows the saved path, so STORE_FILE and VAULT_KEY must match it.
-  const chosen = await openDialog({
+export async function rememberVaultPath(path: string): Promise<void> {
+  const store = await loadStore(STORE_FILE)
+  await store.set(VAULT_KEY, path)
+  await store.save()
+}
+
+// Null when the user cancels. The fs capability allows no paths of its own. `recursive` makes
+// the dialog allow the chosen folder and everything in it for this session; on later launches
+// the Rust setup in `src-tauri/src/lib.rs` allows the saved path, so STORE_FILE and VAULT_KEY
+// must match it.
+export function pickVaultPath(): Promise<string | null> {
+  return openDialog({
     title: 'Choose your Lichra vault folder',
     directory: true,
     recursive: true,
   })
-  if (!chosen) throw new Error('No vault folder selected')
-
-  await store.set(VAULT_KEY, chosen)
-  await store.save()
-  return chosen
 }
 
 // ── Scan ───────────────────────────────────────────────────────────────────
@@ -117,9 +119,7 @@ interface NoteOnDisk {
   frontmatterInBody: boolean
 }
 
-export async function createTauriAdapter(): Promise<StorageAdapter & { vaultPath: string }> {
-  const vault = await getOrPickVaultPath()
-
+export function createTauriAdapter(vault: string): StorageAdapter {
   // The vault as last read or written. These are copies: the store changes the objects
   // `loadAll` returns in place, and a rename is found by comparing the two.
   let folders = new Map<string, Folder>()
@@ -200,7 +200,6 @@ export async function createTauriAdapter(): Promise<StorageAdapter & { vaultPath
 
   const serialized = createSerialQueue()
   return {
-    vaultPath: vault,
     loadAll: () => serialized(() => ops.loadAll()),
     saveNote: (note) => serialized(() => ops.saveNote(note)),
     deleteNote: (id) => serialized(() => ops.deleteNote(id)),

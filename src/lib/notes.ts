@@ -59,6 +59,12 @@ export function createNotesStore(adapter: StorageAdapter) {
   // One pending save per note, so editing note B doesn't cancel note A's save
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
+  // Writes storage has not answered yet
+  const writes = new Set<Promise<boolean>>()
+
+  // Notes whose last save failed, so their text is only in memory
+  const failedSaves = new Set<string>()
+
   // Set when a rename or a new note leaves links that need rewriting, until the user answers
   const [linkPrompt, setLinkPrompt] = createSignal<LinkPrompt | null>(null)
 
@@ -74,13 +80,40 @@ export function createNotesStore(adapter: StorageAdapter) {
   // instead of lost. The returned promise never rejects, so callers need not await it: it
   // resolves to whether the write succeeded.
   function track(action: string, write: Promise<unknown>): Promise<boolean> {
-    return write.then(
+    const settled = write.then(
       () => true,
       (e) => {
         reportError(action, e)
         return false
       },
     )
+    writes.add(settled)
+    settled.then(() => writes.delete(settled))
+    return settled
+  }
+
+  function saveNow(id: string, action = 'save') {
+    clearTimeout(saveTimers.get(id))
+    saveTimers.delete(id)
+    const note = notes.find((n) => n.id === id)
+    if (!note) return
+    track(`Could not ${action} "${note.title}"`, adapter.saveNote({ ...note })).then((saved) => {
+      if (saved) failedSaves.delete(id)
+      else failedSaves.add(id)
+    })
+  }
+
+  // Saves everything not in storage yet, including notes whose last save failed. Rejects if
+  // anything still can't be written. Call before letting go of the store.
+  async function flush(): Promise<void> {
+    let allSaved = true
+    for (const id of failedSaves) saveNow(id)
+    while (saveTimers.size > 0 || writes.size > 0) {
+      for (const id of [...saveTimers.keys()]) saveNow(id)
+      const results = await Promise.all(writes)
+      if (results.includes(false)) allSaved = false
+    }
+    if (!allSaved) throw new Error(storageError() ?? 'Some notes could not be saved')
   }
 
   // ── Index maintenance ────────────────────────────────────────────────────
@@ -184,11 +217,7 @@ export function createNotesStore(adapter: StorageAdapter) {
   // Saves the note as it is when the timer fires: a title from before a rename would undo it on disk.
   function scheduleSave(id: string) {
     clearTimeout(saveTimers.get(id))
-    saveTimers.set(id, setTimeout(() => {
-      saveTimers.delete(id)
-      const note = notes.find((n) => n.id === id)
-      if (note) track(`Could not save "${note.title}"`, adapter.saveNote({ ...note }))
-    }, 300))
+    saveTimers.set(id, setTimeout(() => saveNow(id), 300))
   }
 
   // Why note `id` can't be renamed to `title`, as a warning to show, or null if it can.
@@ -241,7 +270,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     }
     setNotes(produce((ns) => ns.push(note)))
     addNoteToIndex(note)
-    track(`Could not create "${note.title}"`, adapter.saveNote({ ...note }))
+    saveNow(note.id, 'create')
     offerLinkUpdate(before)
     return note
   }
@@ -439,7 +468,9 @@ export function createNotesStore(adapter: StorageAdapter) {
     navigateToNote,
     linkPrompt,
     load,
+    flush,
     storageError,
+    reportError,
     dismissStorageError: () => setStorageError(null),
   }
 }

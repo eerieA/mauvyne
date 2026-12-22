@@ -110,9 +110,7 @@ const core = vi.hoisted(() => ({
 }))
 vi.mock('@tauri-apps/api/core', () => core)
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: async () => null }))
-vi.mock('@tauri-apps/plugin-store', () => ({
-  load: async () => ({ get: async () => '/vault', set: async () => {}, save: async () => {} }),
-}))
+vi.mock('@tauri-apps/plugin-store', () => ({ load: async () => null }))
 
 import { createTauriAdapter } from '../storage-tauri'
 import { createNotesStore } from '../notes'
@@ -176,11 +174,11 @@ describe('in-memory filesystem', () => {
 
 describe('Tauri adapter file operations', () => {
   it('loads a saved note back into its folder after a restart', async () => {
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     await adapter.saveFolder(folder('f', 'Work'))
     await adapter.saveNote(note('n', 'Plan', 'f', 'body'))
 
-    const { notes, folders } = await (await createTauriAdapter()).loadAll()
+    const { notes, folders } = await createTauriAdapter('/vault').loadAll()
 
     expect(folders.map((f) => f.name)).toEqual(['Work'])
     expect(notes).toHaveLength(1)
@@ -190,7 +188,7 @@ describe('Tauri adapter file operations', () => {
   it('loads a file written by another tool under its file name', async () => {
     await fs.writeTextFile('/vault/External.md', 'plain text')
 
-    const { notes } = await (await createTauriAdapter()).loadAll()
+    const { notes } = await createTauriAdapter('/vault').loadAll()
 
     expect(notes).toHaveLength(1)
     expect(notes[0]).toMatchObject({ title: 'External', content: 'plain text', folderId: null })
@@ -198,7 +196,7 @@ describe('Tauri adapter file operations', () => {
 
   it("moves a renamed note's file and keeps other tools' frontmatter", async () => {
     await fs.writeTextFile('/vault/Old.md', '---\ntags:\n  - idea\n---\nbody')
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     const [loaded] = (await adapter.loadAll()).notes
     await adapter.saveNote({ ...loaded, title: 'New' })
 
@@ -207,7 +205,7 @@ describe('Tauri adapter file operations', () => {
   })
 
   it('keeps a note whose rename changes only the case', async () => {
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     await adapter.saveNote(note('n', 'plan', null, 'body'))
     await adapter.saveNote(note('n', 'Plan', null, 'body'))
 
@@ -216,7 +214,7 @@ describe('Tauri adapter file operations', () => {
   })
 
   it('moves nested notes with a renamed folder, including a rename of only the case', async () => {
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     await adapter.saveFolder(folder('a', 'old'))
     await adapter.saveFolder({ id: 'b', name: 'Sub', parentId: 'a' })
     await adapter.saveNote(note('n', 'Note', 'b', 'v1'))
@@ -231,7 +229,7 @@ describe('Tauri adapter file operations', () => {
   })
 
   it('deletes only the given note', async () => {
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     await adapter.saveNote(note('a', 'A', null))
     await adapter.saveNote(note('b', 'B', null))
     await adapter.deleteNote('a')
@@ -241,7 +239,7 @@ describe('Tauri adapter file operations', () => {
   })
 
   it('deletes a folder with everything in it, as one item', async () => {
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     await adapter.saveFolder(folder('f', 'Gone'))
     await adapter.saveFolder({ id: 'g', name: 'Sub', parentId: 'f' })
     await adapter.saveNote(note('deep', 'Deep', 'g'))
@@ -255,7 +253,7 @@ describe('Tauri adapter file operations', () => {
   })
 
   it('deletes nothing when the trash is unavailable, and can still save the note', async () => {
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     await adapter.saveFolder(folder('f', 'Work'))
     await adapter.saveNote(note('n', 'Plan', 'f', 'v1'))
     vi.spyOn(core, 'invoke').mockRejectedValue('no Recycle Bin on this drive')
@@ -271,7 +269,7 @@ describe('Tauri adapter file operations', () => {
     for (const p of ['Work/Plan.md', 'Work/photo.png', 'Work/.git/config', 'other.png']) {
       await fs.writeTextFile(`/vault/${p}`, '')
     }
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     const { folders } = await adapter.loadAll()
     expect(await adapter.countHiddenFiles(folders[0].id)).toBe(2)
 
@@ -284,7 +282,7 @@ describe('Tauri adapter file operations', () => {
 // The store fires these calls without awaiting one before the next, so they overlap.
 describe('Tauri adapter with overlapping calls', () => {
   it('saves a note into its folder renamed while the save was pending', async () => {
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     const f = folder('f', 'Old')
     await adapter.saveFolder(f)
     await adapter.saveNote(note('n', 'Note', 'f', 'v1'))
@@ -299,7 +297,7 @@ describe('Tauri adapter with overlapping calls', () => {
   })
 
   it('keeps a note saved while another folder is deleted', async () => {
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     await adapter.saveFolder(folder('a', 'A'))
     await adapter.saveFolder(folder('b', 'B'))
 
@@ -320,7 +318,7 @@ describe('Tauri adapter scan', () => {
     await fs.writeTextFile('/vault/A/photo.png', 'png')
     const before = new Map(fs.files)
 
-    const { notes, folders } = await (await createTauriAdapter()).loadAll()
+    const { notes, folders } = await createTauriAdapter('/vault').loadAll()
 
     const id = (name: string) => folders.find((f) => f.name === name)!.id
     expect(folders.map((f) => f.name).sort()).toEqual(['A', 'B', 'Empty'])
@@ -336,7 +334,7 @@ describe('Tauri adapter scan', () => {
     }
     await fs.writeTextFile('/vault/._x.md', '')
 
-    const { notes, folders } = await (await createTauriAdapter()).loadAll()
+    const { notes, folders } = await createTauriAdapter('/vault').loadAll()
 
     expect(folders.map((f) => f.name)).toEqual(['Notes'])
     expect(notes).toHaveLength(1)
@@ -346,7 +344,7 @@ describe('Tauri adapter scan', () => {
     await fs.writeTextFile('/vault/_lichra.json', '{ broken')
     await fs.writeTextFile('/vault/Real.md', '---\nid: x\ntitle: Fake\nupdatedAt: 7\n---\r\nbody\r\nmore')
 
-    const { notes } = await (await createTauriAdapter()).loadAll()
+    const { notes } = await createTauriAdapter('/vault').loadAll()
 
     expect(notes[0]).toMatchObject({ title: 'Real', content: 'body\nmore', updatedAt: fs.mtimes.get('/vault/Real.md') })
     expect(notes[0].id).not.toBe('x')
@@ -356,12 +354,12 @@ describe('Tauri adapter scan', () => {
 describe('Tauri adapter saves', () => {
   async function loadOnly(path: string, raw: string) {
     await fs.writeTextFile(path, raw)
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     return { adapter, loaded: (await adapter.loadAll()).notes[0] }
   }
 
   it('writes a new note as plain text, with no frontmatter', async () => {
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     await adapter.saveNote(note('n', 'Plain', null, 'text'))
 
     expect([...fs.files]).toEqual([['/vault/Plain.md', 'text']])
@@ -400,7 +398,7 @@ describe('Tauri adapter saves', () => {
   })
 
   it('refuses a note whose folder it does not know instead of saving it at the root', async () => {
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     await expect(adapter.saveNote(note('n', 'N', 'gone'))).rejects.toThrow('no longer in the vault')
     expect(fs.files.size).toBe(0)
   })
@@ -408,7 +406,7 @@ describe('Tauri adapter saves', () => {
 
 describe('Tauri adapter with names taken outside Lichra', () => {
   it('refuses to rename a note onto another file, and to create one there', async () => {
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     await adapter.saveNote(note('n', 'Mine', null, 'mine'))
     await fs.writeTextFile('/vault/theirs.md', 'theirs')
 
@@ -421,7 +419,7 @@ describe('Tauri adapter with names taken outside Lichra', () => {
   })
 
   it('refuses to rename or create a folder onto another directory', async () => {
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     await adapter.saveFolder(folder('f', 'Mine'))
     await fs.mkdir('/vault/Theirs')
 
@@ -432,7 +430,7 @@ describe('Tauri adapter with names taken outside Lichra', () => {
 
   it('refuses a case-only rename only where the other case is a second file', async () => {
     fs.options.caseSensitive = true
-    const adapter = await createTauriAdapter()
+    const adapter = createTauriAdapter('/vault')
     await adapter.saveNote(note('n', 'plan', null, 'mine'))
     await fs.writeTextFile('/vault/Plan.md', 'theirs')
 
@@ -446,7 +444,7 @@ describe('Tauri adapter with names taken outside Lichra', () => {
 
 describe('notes store on the Tauri adapter', () => {
   async function openVault() {
-    const store = createNotesStore(await createTauriAdapter())
+    const store = createNotesStore(createTauriAdapter('/vault'))
     await store.load()
     return store
   }

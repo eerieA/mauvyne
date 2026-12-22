@@ -1,55 +1,123 @@
-import { createResource, createSignal, createEffect, createMemo, Show } from 'solid-js'
+import { createSignal, createEffect, createMemo, Show } from 'solid-js'
 import pinIcon from './assets/icons/pin.svg'
 import Editor from './editor/Editor'
 import TabStrip from './editor/TabStrip'
 import Preview from './preview/Preview'
 import Sidebar from './sidebar/Sidebar'
 import { renderer } from './lib/markdown'
-import { createNotesStore } from './lib/notes'
+import { createNotesStore, type NotesStore } from './lib/notes'
 import { folderChain } from './lib/folderPaths'
 import { linkIndex } from './lib/wikilinks'
 import { createIndexedDBAdapter } from './lib/storage-indexeddb'
-import type { Folder, Note } from './lib/storage'
+import type { Folder, Note, StorageAdapter } from './lib/storage'
 
 const DEBOUNCE_MS = 75
 const LARGE_NOTE_THRESHOLD = 50_000
 
 const isTauri = () => '__TAURI_INTERNALS__' in window
 
-async function initStore() {
-  let adapter
-  if (isTauri()) {
-    const { createTauriAdapter } = await import('./lib/storage-tauri')
-    adapter = await createTauriAdapter()
-  } else {
-    adapter = await createIndexedDBAdapter()
-  }
-  const store = createNotesStore(adapter)
-  await store.load()
-  return store
+// Loaded only on desktop, because it imports the Tauri plugins
+const tauriStorage = () => import('./lib/storage-tauri')
+
+interface OpenVault {
+  store: NotesStore
+  path: string | null  // null in browser mode
 }
 
+async function openStorage(adapter: StorageAdapter, path: string | null): Promise<OpenVault> {
+  const store = createNotesStore(adapter)
+  await store.load()
+  return { store, path }
+}
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
 export default function App() {
-  const [store] = createResource(initStore)
+  const [vault, setVault] = createSignal<OpenVault>()
+  const [openError, setOpenError] = createSignal<string>()
+  const [changing, setChanging] = createSignal(false)
+
+  async function openVaultAt(path: string) {
+    const { createTauriAdapter } = await tauriStorage()
+    setVault(await openStorage(createTauriAdapter(path), path))
+  }
+
+  async function openChosenVault(path: string) {
+    await openVaultAt(path)
+    const { rememberVaultPath } = await tauriStorage()
+    // The vault is open and usable even if this fails
+    await rememberVaultPath(path).catch((e) => vault()?.store.reportError('Could not remember this vault for the next launch', e))
+  }
+
+  async function openAtLaunch() {
+    if (!isTauri()) {
+      setVault(await openStorage(await createIndexedDBAdapter(), null))
+      return
+    }
+    const { savedVaultPath, pickVaultPath } = await tauriStorage()
+    const saved = await savedVaultPath()
+    if (saved) return openVaultAt(saved)
+    const chosen = await pickVaultPath()
+    if (!chosen) throw new Error('No vault folder selected')
+    await openChosenVault(chosen)
+  }
+
+  // Changes nothing unless the current vault is fully saved and the new one loads. The save comes
+  // before the load because one vault can contain the other, and `changing` stops edits in between.
+  async function changeVault() {
+    if (changing()) return
+    setChanging(true)
+    const current = vault()
+    try {
+      const { pickVaultPath } = await tauriStorage()
+      const chosen = await pickVaultPath()
+      if (!chosen || chosen === current?.path) return
+      await current?.store.flush()
+      await openChosenVault(chosen)
+    } catch (e) {
+      if (current) current.store.reportError('Could not change vault', e)
+      else setOpenError(messageOf(e))
+    } finally {
+      setChanging(false)
+    }
+  }
+
+  openAtLaunch().catch((e) => {
+    console.error('Could not open the vault:', e)
+    setOpenError(messageOf(e))
+  })
 
   return (
-    // Check the error first: reading store() of a failed resource throws.
+    // Keyed, so another vault gets a new Workspace: tabs and editor states belong to one vault
     <Show
-      when={!store.error}
+      when={vault()}
+      keyed
       fallback={
-        <div class="loading load-error" role="alert">
-          Could not open the vault: {store.error instanceof Error ? store.error.message : String(store.error)}
-        </div>
+        <Show when={openError()} fallback={<div class="loading">Loading…</div>}>
+          <div class="loading load-error" role="alert">
+            <span>Could not open the vault: {openError()}</span>
+            <Show when={isTauri()}>
+              <button onClick={changeVault} disabled={changing()}>Choose a vault folder</button>
+            </Show>
+          </div>
+        </Show>
       }
     >
-      <Show when={store()} fallback={<div class="loading">Loading…</div>}>
-        {(getStore) => <Workspace store={getStore()} />}
-      </Show>
+      {(open) => (
+        <Workspace store={open.store} vaultPath={open.path} changingVault={changing()} onChangeVault={changeVault} />
+      )}
     </Show>
   )
 }
 
-function Workspace(props: { store: ReturnType<typeof createNotesStore> }) {
+interface WorkspaceProps {
+  store: NotesStore
+  vaultPath: string | null
+  changingVault: boolean
+  onChangeVault: () => void
+}
+
+function Workspace(props: WorkspaceProps) {
   const { store } = props
   const [html, setHtml] = createSignal('')
   const [openTabIds, setOpenTabIds] = createSignal<string[]>([])
@@ -114,8 +182,8 @@ function Workspace(props: { store: ReturnType<typeof createNotesStore> }) {
   }
 
   return (
-    <div class="workspace">
-      <Sidebar store={store} onOpenTab={openTab} />
+    <div class="workspace" inert={props.changingVault}>
+      <Sidebar store={store} onOpenTab={openTab} vaultPath={props.vaultPath} onChangeVault={props.onChangeVault} />
       <div class="editor-pane">
         <Show when={openTabs().length > 0}>
           <TabStrip

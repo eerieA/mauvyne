@@ -23,8 +23,20 @@ body {
 }
 
 .load-error {
+  flex-direction: column;
+  gap: 1rem;
   padding: 2rem;
   color: #e07070;
+}
+
+.load-error button {
+  background: #222;
+  border: 1px solid #555;
+  border-radius: 4px;
+  padding: 0.3rem 0.75rem;
+  color: #e0e0e0;
+  font: inherit;
+  cursor: pointer;
 }
 
 .storage-error {
@@ -263,6 +275,36 @@ body {
   background: #2a2a2a;
   color: #e0e0e0;
 }
+
+.sidebar-vault {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.4rem 0.5rem;
+  border-top: 1px solid #2a2a2a;
+  font-size: 0.75rem;
+}
+
+.sidebar-vault-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #999;
+}
+
+.sidebar-vault button {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  padding: 0;
+  color: #aaa;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.sidebar-vault button:hover { color: #e0e0e0; }
 
 .new-folder-input {
   padding: 0.4rem 0.5rem;

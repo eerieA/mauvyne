@@ -57,7 +57,9 @@ On first launch the user picks a vault folder. That choice is saved by `@tauri-a
 
 The app identifier `dev.lichra.app` is set in `src-tauri/tauri.conf.json`. The relevant source is `src/lib/storage-tauri.ts`.
 
-To reset the vault (force the folder picker to reappear on next launch), delete `lichra-prefs.json` or remove the `vaultPath` key from it.
+**Change vault**, at the bottom of the sidebar, picks another folder. `changeVault` in `src/App.tsx` blocks editing, saves everything in the current vault, loads the new one, and only then switches and saves the choice. If a save or the load fails, the current vault stays open. Saving comes first because one vault can contain the other, and a scan made before the save would hold old text. The new vault gets a new store and `Workspace`, so open tabs and cached editor states go with the old one.
+
+The screen shown when a vault can't be opened offers the same picker. A folder picked in the dialog stays accessible to the webview until Lichra closes, even after changing to another vault.
 
 ## Known issues & tech debt
 
@@ -79,7 +81,7 @@ See [tech-debt.md](tech-debt.md) for a prioritised list of issues to address bef
 
 **Filesystem as source of truth (Tauri)**: the vault is plain Markdown plus folders, with no index file or Lichra-specific frontmatter (see *Storage* above). The GUI warns about titles that can't be file names or that collide within a folder.
 
-**Config to change vault (Tauri)**: provide UI to change the previously selected vault folder. On confirmation, recreate the adapter and store from the new vault path and clear open tabs and cached editor states.
+**Config to change vault (Tauri)**: change the vault folder from the sidebar (see *Vault path persistence* above).
 
 **File watcher (Tauri)**: detect external edits, creates, and deletes of `.md` files and update the store. Needs the `watch` feature on `tauri-plugin-fs` and the watch permission in `src-tauri/capabilities/default.json`. Events caused by Lichra's own writes are ignored. An external edit to a note with unsaved changes asks which version to keep.
 

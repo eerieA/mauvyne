@@ -6,6 +6,12 @@ import FolderTree from './FolderTree'
 interface Props {
   store: NotesStore
   onOpenTab: (id: string) => void
+  vaultPath: string | null  // null in browser mode, which has no vault
+  onChangeVault: () => void
+}
+
+function vaultName(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path
 }
 
 function getAncestorIds(folderId: string | null, store: NotesStore): string[] {
@@ -178,6 +184,15 @@ const Sidebar: Component<Props> = (props) => {
             <span class="new-folder-warning">{folderNameWarning()}</span>
           </Show>
         </div>
+      </Show>
+
+      <Show when={props.vaultPath}>
+        {(path) => (
+          <div class="sidebar-vault">
+            <span class="sidebar-vault-name" title={path()}>{vaultName(path())}</span>
+            <button onClick={props.onChangeVault}>Change vault</button>
+          </div>
+        )}
       </Show>
     </div>
   )

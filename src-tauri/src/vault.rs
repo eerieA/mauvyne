@@ -33,8 +33,8 @@ pub fn count_files(
   count_files_in(&path, &except).map_err(|e| e.to_string())
 }
 
-/// The scope allows a vault and everything in it. The vault itself is refused: its parent is
-/// outside the scope.
+/// The scope allows a vault and everything in it. The vault itself is refused, because its parent
+/// is outside the scope, unless it is inside another vault opened since launch: those stay allowed.
 fn check_inside_vault(path: &Path, is_allowed: impl Fn(&Path) -> bool) -> Result<(), String> {
   let climbs = path.components().any(|c| c == Component::ParentDir);
   let inside = !climbs && is_allowed(path) && path.parent().is_some_and(is_allowed);

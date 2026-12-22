@@ -298,6 +298,47 @@ describe('createNotesStore save scheduling', () => {
     expect(store.storageError()).toBe('Could not save "Alpha": disk full')
   })
 
+  it('flushes edits that are still waiting, without their timers', async () => {
+    const saved: string[] = []
+    const store = createNotesStore({
+      ...recordingAdapter([note('a', 'A'), note('b', 'B')], []).adapter,
+      saveNote: async (n) => {
+        await new Promise((r) => setTimeout(r, 0))
+        saved.push(`${n.id}:${n.content}`)
+      },
+    })
+    await store.load()
+
+    store.updateContent('a', 'edit A')
+    store.updateContent('b', 'edit B')
+    await store.flush()
+    expect(saved).toEqual(['a:edit A', 'b:edit B'])
+
+    await store.flush()
+    expect(saved).toHaveLength(2)
+  })
+
+  it('retries a note whose last save failed when flushing, and rejects if it fails again', async () => {
+    let full = true
+    const { adapter, saved } = recordingAdapter([note('a', 'Alpha')], [])
+    const store = createNotesStore({
+      ...adapter,
+      saveNote: async (n) => {
+        if (full) throw new Error('disk full')
+        await adapter.saveNote(n)
+      },
+    })
+    await store.load()
+
+    store.updateContent('a', 'edit')
+    await expect(store.flush()).rejects.toThrow('Could not save "Alpha": disk full')
+    await expect(store.flush()).rejects.toThrow('Could not save "Alpha": disk full')
+
+    full = false
+    await store.flush()
+    expect(saved).toEqual(['a'])
+  })
+
   it('reports a failed create and a failed delete', async () => {
     const store = createNotesStore(failingAdapter([note('a', 'Alpha')]))
     await store.load()

@@ -132,3 +132,16 @@ Use a scratch vault, and a text editor that shows line endings (e.g. VS Code).
 - Do the same with a folder: create one named `TakenFolder` outside Lichra, then try to rename a folder to it and to create a folder with that name. Verify both are refused and no extra folder stays in the sidebar.
 - Rename the note `alpha` to `Alpha`, then a folder the same way. Verify the new case on disk and that no text is lost.
 - Select a folder, delete it, then click **+ Note**. Verify the note is created at the vault root.
+
+## 17. Changing the vault
+
+Use two scratch vaults with different notes.
+
+- Verify the bottom of the sidebar shows the vault's folder name, and its full path on hover.
+- Open two notes in tabs, type in one, and click **Change vault** straight away. Pick the other vault. Verify its notes replace the old ones, no tabs are open, and the text you typed is in the first vault's file.
+- Edit, create, rename and delete a note in the new vault. Verify the changes are in that folder, and that nothing changed in the first vault.
+- Restart Lichra and verify it opens the second vault without the dialog.
+- Click **Change vault** and cancel the dialog, then again and pick the vault that is already open. Verify nothing changes and tabs stay open both times.
+- Mark a note's file read-only, edit that note, and change vault. Verify the banner says "Could not change vault" and names the note, and that your text is still in the editor. Clear the read-only flag, change vault again, and verify it works and the text was saved.
+- Close Lichra, rename the vault folder, and start Lichra. Verify the error screen has a **Choose a vault folder** button, and that picking the renamed folder opens it.
+- Run `npm run dev` and verify the browser shows no **Change vault**.

@@ -66,7 +66,7 @@ Links are stored on disk by title instead of by UUID, in the syntax Obsidian use
 
 **Verify:** a note open in a tab shows rewritten links after a rename, and typing in it does not bring the old links back; unit tests for resolution (unique, case, path-qualified, ambiguous, missing, alias), migration, and rename rewrite; existing `[[uuid]]` vault opens with readable `[[Title]]` links; the vault's links work when opened in Obsidian; renaming a linked note asks first and updates links only on yes; a folder can be renamed from double-click and its context menu, a sibling's name is refused with a warning, and renaming a folder that path-qualified links go through asks first and updates them only on yes.
 
-### Phase 4 - Filesystem as source of truth (Tauri)
+### Phase 4 - Filesystem as source of truth (Tauri) (completed)
 
 The vault folder is the database: no index file, no Lichra-specific frontmatter.
 

@@ -39,7 +39,7 @@ npm install
 cargo tauri dev
 ```
 
-On first launch a folder picker will appear. Choose or create a directory to use as your vault. This choice is remembered across restarts.
+On first launch a folder picker will appear. Choose or create a directory to use as your vault. This choice is remembered across restarts. To use another folder, click **Change vault** at the bottom of the sidebar.
 
 To build a standalone executable:
 
