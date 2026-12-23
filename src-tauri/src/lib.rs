@@ -1,3 +1,4 @@
+mod navigation;
 mod vault;
 mod vault_path;
 
@@ -6,6 +7,9 @@ pub fn run() {
   tauri::Builder::default()
     .plugin(tauri_plugin_fs::init())
     .plugin(tauri_plugin_dialog::init())
+    // Its own click handler would open some links a second time
+    .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
+    .plugin(navigation::stay_on_app())
     .invoke_handler(tauri::generate_handler![
       vault::trash_vault_item,
       vault::count_files,

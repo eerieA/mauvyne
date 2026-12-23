@@ -32,6 +32,8 @@ const wikilinkRule: RuleInline = (state, silent) => {
 
 function createRenderer(): MarkdownRenderer {
   const md = new MarkdownIt({ linkify: true, typographer: true })
+  // Else `Plan.md` links to a site, because `.md` is a top-level domain
+  md.linkify.set({ fuzzyLink: false })
   md.inline.ruler.before('link', 'wikilink', wikilinkRule)
 
   // The link shows its alias, else its text as written. Only a link that finds one note

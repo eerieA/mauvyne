@@ -194,3 +194,13 @@ Desktop app, with a scratch vault. Have a note `Hub` that links to `[[Plan]]`, `
 - Close Lichra, rename a linked note and also change its text, and start Lichra. Verify it doesn't ask, and the link shows as missing.
 - Close Lichra, delete the `.lichra` folder, and start Lichra. Verify all notes load, no question appears, and the folder is made again.
 - Rename a linked note inside Lichra. Verify the question has no "outside Lichra" text, and that **Update** still works.
+
+## 21. Web links
+
+- In a note, write `[site](https://example.com)`, `www.example.com`, `Plan.md` and `[file](Other.md)`. Verify the first and last are links and the other two are plain text.
+- Type some text and click the first link straight away. Verify it opens in the default browser, and Lichra still shows the note with the text, which is saved in the file. Repeat with a middle click.
+- Click the last link. Verify nothing happens.
+- Write `<me@example.com>` and click it. Verify the mail app opens, or the system asks which one to use.
+- Draw a Mermaid flowchart with `click A "https://example.com"` and click that box. Verify the browser opens it.
+- With `npm run tauri dev`, run `location.href = 'https://example.com'` in the dev tools console. Verify Lichra stays.
+- With `npm run dev` in a browser, click the first link. Verify it opens in a new tab.

@@ -45,6 +45,8 @@
 | 39 | The CSP blocked Tauri's IPC protocol in release builds, so every call fell back to a slower one | `connect-src` allows it (`tauri.conf.json`) |
 | 40 | One note or folder that couldn't be read stopped the whole vault from opening | It is listed with the reason and the rest loads (`storage-tauri.ts`) |
 | 41 | A note that wasn't UTF-8 loaded with replacement characters, which the next save wrote over the original | It is listed as unreadable, and a save refuses it too (`readNoteText`) |
+| 42 | A web link clicked in the preview replaced Lichra in its own window | It opens in the default browser, and Rust refuses to load another site in the window (`App.tsx`, `navigation.rs`) |
+| 43 | A note's file name in the text, such as `Plan.md`, became a link to a site | Only a full address becomes a link by itself, so `www.example.com` needs its `https://` (`markdown.ts`) |
 
 ## Open
 
@@ -61,15 +63,6 @@ Its owner archived the repository and plans no more fixes, security fixes includ
 **File:** `src/App.tsx`
 
 Saving before exit relies on Tauri's close-requested event. Cmd+Q on macOS and signing out or shutting down on Windows end the app without that event, and browser mode has no equivalent, so text typed in the last 300 ms before any of these is lost.
-
----
-
-### Bare file names render as links
-**File:** `src/lib/markdown.ts`
-
-The renderer sets `linkify: true`, so text that looks like a domain becomes a link. `.md` is a real top-level domain, so `Plan.md` links to `http://plan.md` and a click leaves the app for that site. Note file names are common in notes, so this is easy to hit.
-
-**Planned fix:** `md.linkify.set({ fuzzyLink: false })`, so only text starting with `http://`, `https://` or `www.` links. Test that `Hub.md` stays text and `https://example.com` still links.
 
 ---
 

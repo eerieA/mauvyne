@@ -19,6 +19,13 @@ const index = linkIndex(
 const render = (source: string) => renderer.render(source, index)
 const noFolderPlan = linkIndex([note('p1', 'Plan', 'w'), note('p2', 'Plan', 'a')], folders)
 
+describe('renderer web links', () => {
+  it('links a full address but not a bare file or site name', () => {
+    expect(render('https://example.com')).toContain('<a href="https://example.com">')
+    expect(render('Hub.md and example.com')).toBe('<p>Hub.md and example.com</p>\n')
+  })
+})
+
 describe('renderer wikilinks', () => {
   it('links to the note the link finds and shows the link as written', () => {
     expect(render('see [[work/plan]]')).toBe('<p>see <a class="wikilink" data-note="p1">work/plan</a></p>\n')

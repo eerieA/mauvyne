@@ -24,5 +24,6 @@ tauri = { version = "2.10.0", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-fs = { version = "2", features = ["watch"] }
 tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
 # The final release: the crate is archived (see docs/engineering/tech-debt.md)
 trash = "=5.4.2"

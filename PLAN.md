@@ -154,13 +154,13 @@ Notes can come from other people, and Mermaid renders what is in them. Versions 
 
 **Verify:** the shared suite passes for both adapters, and the test in step 4 fails before the fix and passes after.
 
-#### Phase 6d - Web links open in the browser
+#### Phase 6d - Web links open in the browser (completed)
 
 Clicking a web link in the preview loads the site in the Lichra window, in place of the app. Text typed in the last 300 ms is probably lost too, because the save on closing the window doesn't run.
 
 1. Preview: a click on a link with an `http`, `https` or `mailto` address opens it outside Lichra, through Tauri's opener plugin on desktop and a new tab in the browser. Any other address does nothing. Wikilinks work as before.
 2. Capability: allow the opener only those three kinds of address, and not opening files.
 3. Rust: refuse any navigation of the window away from the app, so a link that gets past step 1 can't replace it.
-4. Turn off links for bare file names, as planned in `docs/engineering/tech-debt.md`.
+4. Turn off links for bare file names: `Plan.md` links to a site, because `.md` is a real top-level domain.
 
 **Verify:** a test that a click on a web link asks to open that address and leaves the page alone, and that one on a `javascript:` or `file:` address does nothing. In the release build: a click opens the default browser and Lichra stays, with text typed just before still there, and `location.href = 'https://example.com'` in the console does nothing.

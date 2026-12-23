@@ -15,6 +15,8 @@ const tauri = vi.hoisted(() => ({
   rememberFails: false,
   requestClose: undefined as (() => void) | undefined,
   watchFails: false,
+  openFails: false,
+  content: '',
   watching: new Map<string, (changes: OutsideChanges) => Set<string>>(),
 }))
 
@@ -36,6 +38,12 @@ vi.mock('@tauri-apps/api/window', () => {
   }
 })
 
+vi.mock('@tauri-apps/plugin-opener', () => ({
+  openUrl: async (url: string) => {
+    if (tauri.openFails) throw new Error('no browser')
+    tauri.log.push(`open ${url}`)
+  },
+}))
 vi.mock('../storage-tauri', () => ({
   savedVaultPath: async () => tauri.saved,
   pickVaultPath: async () => { tauri.log.push('pick'); return tauri.picked },
@@ -52,7 +60,7 @@ vi.mock('../storage-tauri', () => ({
     loadAll: async () => {
       tauri.log.push(`load ${vault}`)
       if (tauri.unreadable.has(vault)) throw new Error('unreadable')
-      return { notes: [{ id: `${vault}-id`, title: `Note in ${vault}`, content: '', folderId: null, updatedAt: 1 }], folders: [], unreadable: tauri.skipped }
+      return { notes: [{ id: `${vault}-id`, title: `Note in ${vault}`, content: tauri.content, folderId: null, updatedAt: 1 }], folders: [], unreadable: tauri.skipped }
     },
     saveNote: async (n) => {
       await new Promise((r) => setTimeout(r, 0))
@@ -101,7 +109,7 @@ beforeEach(() => {
   Object.assign(window, { __TAURI_INTERNALS__: {} })
   Element.prototype.scrollIntoView = () => {}
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  Object.assign(tauri, { saved: '/old', picked: '/new', readOnly: false, rememberFails: false, watchFails: false, skipped: undefined })
+  Object.assign(tauri, { saved: '/old', picked: '/new', readOnly: false, rememberFails: false, watchFails: false, openFails: false, content: '', skipped: undefined })
   tauri.watching.clear()
   tauri.unreadable.clear()
 })
@@ -217,6 +225,72 @@ describe('files that cannot be read', () => {
     notice()!.querySelector('button')!.click()
     expect(notice()).toBeNull()
     expect(banner()).toContain('not supported')
+  })
+})
+
+describe('clicking a link in the preview', () => {
+  // Whether the page was kept from following the link itself
+  async function click(href: string, event = new MouseEvent('click', { bubbles: true, cancelable: true })) {
+    const link = await vi.waitFor(() => {
+      const found = [...document.querySelectorAll('.preview a')].find((a) => a.getAttribute('href') === href)
+      expect(found).toBeDefined()
+      return found!
+    })
+    link.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+
+  it('opens a web link outside Lichra, also on a middle click', async () => {
+    tauri.content = '[site](https://example.com/a) and me@example.com'
+    await start()
+    expect(await click('https://example.com/a')).toBe(true)
+    await vi.waitFor(() => expect(tauri.log).toEqual(['open https://example.com/a']))
+
+    expect(await click('mailto:me@example.com', new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true }))).toBe(true)
+    await vi.waitFor(() => expect(tauri.log).toEqual(['open https://example.com/a', 'open mailto:me@example.com']))
+  })
+
+  it('leaves a right click to the context menu', async () => {
+    tauri.content = '<https://example.com/a>'
+    await start()
+    expect(await click('https://example.com/a', new MouseEvent('auxclick', { button: 2, bubbles: true, cancelable: true }))).toBe(false)
+    expect(tauri.log).toEqual([])
+  })
+
+  it('does nothing for any other address', async () => {
+    tauri.content = '[note](Other.md) [heading](#top)'
+    await start()
+    // The renderer drops these two, but a diagram can hold links it never sees
+    const preview = await vi.waitFor(() => {
+      expect(document.querySelector('.preview a')).not.toBeNull()
+      return document.querySelector('.preview')!
+    })
+    preview.insertAdjacentHTML('beforeend', '<a href="javascript:alert(1)">x</a><a href="file:///C:/x.exe">x</a>')
+
+    for (const href of ['Other.md', '#top', 'javascript:alert(1)', 'file:///C:/x.exe']) expect(await click(href)).toBe(true)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(tauri.log).toEqual([])
+  })
+
+  it('opens a link in a diagram', async () => {
+    tauri.content = 'text'
+    await start()
+    const preview = await vi.waitFor(() => {
+      expect(document.querySelector('.preview p')).not.toBeNull()
+      return document.querySelector('.preview')!
+    })
+    preview.insertAdjacentHTML('beforeend', '<svg><a xlink:href="https://example.com/d"><g><rect /></g></a></svg>')
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true })
+    preview.querySelector('rect')!.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+    await vi.waitFor(() => expect(tauri.log).toEqual(['open https://example.com/d']))
+  })
+
+  it('says so when the link cannot be opened', async () => {
+    Object.assign(tauri, { content: '<https://example.com/a>', openFails: true })
+    await start()
+    await click('https://example.com/a')
+    await vi.waitFor(() => expect(banner()).toContain('no browser'))
   })
 })
 

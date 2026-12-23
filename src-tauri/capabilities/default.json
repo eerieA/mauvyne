@@ -9,6 +9,14 @@
     "core:default",
     "core:window:allow-destroy",
     "fs:read-all",
-    "fs:write-all"
+    "fs:write-all",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "http://*" },
+        { "url": "https://*" },
+        { "url": "mailto:*" }
+      ]
+    }
   ]
 }

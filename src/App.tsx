@@ -8,6 +8,7 @@ import { renderer } from './lib/markdown'
 import { createNotesStore, type LinkPrompt, type NotesStore } from './lib/notes'
 import { folderChain } from './lib/folderPaths'
 import { linkIndex } from './lib/wikilinks'
+import { webAddress } from './lib/webLinks'
 import { createIndexedDBAdapter } from './lib/storage-indexeddb'
 import type { Folder, Note } from './lib/storage'
 
@@ -19,6 +20,12 @@ const isTauri = () => '__TAURI_INTERNALS__' in window
 // Loaded only on desktop, because they need Tauri
 const tauriStorage = () => import('./lib/storage-tauri')
 const tauriWindow = () => import('@tauri-apps/api/window')
+const tauriOpener = () => import('@tauri-apps/plugin-opener')
+
+async function openOutside(address: string): Promise<void> {
+  if (isTauri()) await (await tauriOpener()).openUrl(address)
+  else window.open(address, '_blank', 'noopener')
+}
 
 interface OpenVault {
   store: NotesStore
@@ -297,10 +304,24 @@ function Workspace(props: WorkspaceProps) {
   }
 
   function handlePreviewClick(e: MouseEvent) {
-    const target = (e.target as HTMLElement).closest<HTMLElement>('.wikilink')
-    if (!target) return
+    const target = (e.target as Element).closest<HTMLElement>('.wikilink')
+    if (!target) return followWebLink(e)
     const found = store.getNoteById(target.dataset.note ?? '')
     if (found) store.navigateToNote(found.id)
+  }
+
+  // The page never follows a link itself, because that would replace Lichra
+  function followWebLink(e: MouseEvent) {
+    const link = (e.target as Element).closest('a')
+    if (!link) return
+    e.preventDefault()
+    // As written, not resolved against Lichra's own address. Diagrams can use the older `xlink:href`.
+    const address = webAddress(link.getAttribute('href') ?? link.getAttribute('xlink:href') ?? '')
+    if (address) openOutside(address).catch((e) => store.reportError('Could not open the link', e))
+  }
+
+  function handlePreviewMiddleClick(e: MouseEvent) {
+    if (e.button === 1) followWebLink(e)
   }
 
   function breadcrumb(): string {
@@ -333,7 +354,7 @@ function Workspace(props: WorkspaceProps) {
         </div>
         <Editor note={store.currentNote()} onInput={handleInput} notes={store.notes as Note[]} links={links()} />
       </div>
-      <Preview html={html()} onClick={handlePreviewClick} />
+      <Preview html={html()} onClick={handlePreviewClick} onAuxClick={handlePreviewMiddleClick} />
       <div class="notices">
         <Show when={store.unreadable().length > 0}>
           <div class="notice unreadable" role="status">

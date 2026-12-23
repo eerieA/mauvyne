@@ -47,7 +47,7 @@ flowchart TD
     end
 
     subgraph Rust["Tauri (Rust), desktop only"]
-        Plugins["<b>Plugins</b><br/>fs, dialog"]
+        Plugins["<b>Plugins</b><br/>fs, dialog, opener"]
         VaultRs["<b>Vault commands</b><br/>src-tauri/src/vault.rs<br/>Only paths inside the vault"]
         VaultPathRs["<b>Vault path commands</b><br/>src-tauri/src/vault_path.rs<br/>Pick, remember and allow the vault"]
     end
@@ -189,6 +189,12 @@ The cache is in the vault so that it moves with it. It is disposable: without it
 ### Closing the window (desktop)
 
 `saveAndClose` in `src/App.tsx` holds the window open, blocks editing, and saves everything before closing. If something can't be saved, the user chooses between keeping the window open and closing without it. The webview closes the window itself, which is why the capability includes `core:window:allow-destroy`.
+
+### Web links
+
+A link in the preview never loads in Lichra's window, because the site would replace the app and drop unsaved text. `src/App.tsx` cancels the click and opens `http`, `https` and `mailto` addresses outside: in the default app on desktop, in a new tab in browser mode. Other addresses, including relative ones such as `Other.md`, do nothing.
+
+Two limits hold on desktop even if a script gets into the preview. The capability lets the opener plugin open only those three kinds of address, and no files. `src-tauri/src/navigation.rs` refuses to load any other site in the window. That protects the window, not privacy: on Windows the request for a refused page can still reach the site.
 
 ## Known issues & tech debt
 

@@ -4,6 +4,7 @@ import { renderMermaidBlocks } from '../lib/mermaid'
 interface Props {
   html: string
   onClick: (e: MouseEvent) => void
+  onAuxClick: (e: MouseEvent) => void
 }
 
 const Preview: Component<Props> = (props) => {
@@ -20,6 +21,7 @@ const Preview: Component<Props> = (props) => {
       class="preview"
       ref={ref}
       onClick={props.onClick}
+      onAuxClick={props.onAuxClick}
       innerHTML={props.html}
     />
   )
