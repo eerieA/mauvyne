@@ -136,7 +136,7 @@ Today `loadAll` reads every note at once, and one failure rejects the whole load
 
 **Verify:** adapter tests with one unreadable file, one that isn't UTF-8, a symlinked note, a symlinked folder and an unreadable folder: the other notes load, the list names each, and no file changes. A test that an unreadable file causes no rename question. By hand: on Windows, a file with read access denied and a folder junction; on macOS or Linux, relative and absolute symlinks, inside and outside the vault.
 
-#### Phase 6b - Mermaid update
+#### Phase 6b - Mermaid update (completed)
 
 Notes can come from other people, and Mermaid renders what is in them. Versions up to 11.16.0 let a crafted diagram hang the app or inject HTML and CSS.
 
