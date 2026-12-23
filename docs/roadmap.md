@@ -4,9 +4,7 @@ Ideas for later versions, none of them built. The version being worked on has it
 
 ## v3: Search & Discovery
 
-**Full-text search**: current search is title-only. v3 indexes note body content, scoped to the current folder or global.
-
-**Web Worker renderer**: move the markdown-it parsing pipeline off the main thread. Currently rendering is debounced and async enough for v2, but a Worker would rule out jank on very large notes. It could be paired with a full-text indexing Worker.
+**Full-text search**: search the text of notes as well as their titles. Being planned: see the implementation plan linked above.
 
 ## v4: Cloud & Collaboration
 
@@ -39,6 +37,17 @@ A Blender-style free-form layout: the workspace is divided into *areas* that can
 **Document stack**: an area type that surfaces frequently visited notes for the current working period. Notes can be manually pinned; the list also auto-populates from recent visit history. Each entry shows which areas the note is currently open in. New data structure: a persisted ordered list of note references, stored alongside the existing prefs.
 
 **Focus mode**: a keyboard shortcut temporarily maximizes the active area to fill the window (like Blender's Ctrl+Space); a second press restores the tree. Implemented as a flag on the layout root; the tree itself is unchanged, so open tabs and editor state are preserved.
+
+**Web Worker renderer**: move the markdown-it parsing off the main thread. It was left out of v3 because parsing is the small part of the work. Showing the result means building and laying out the page, which a worker can't do:
+
+| Note size | Markdown to HTML | Showing the HTML |
+|---|---|---|
+| 10 KB | 0.5 ms | 3 ms |
+| 100 KB | 4 ms | 30 ms |
+| 500 KB | 25 ms | 163 ms |
+| 1 MB | 57 ms | 338 ms |
+
+(Generated notes without diagrams, in headless Edge on one Windows PC.) Several previews updating at once could change that, so measure again with this layout. If large notes are slow, first try updating only the parts of the preview that changed, because that reduces the larger cost. A worker also needs a copy of each note and its link data, and Mermaid has to stay on the main thread.
 
 **State model changes from v2:** `openTabIds: string[]` and `currentId: string` in `App.tsx` become a persisted layout tree whose editor leaves hold `{ tabIds: string[], currentId: string }`, plus the id of the active area. The `EditorState` cache key in `Editor.tsx` changes from `noteId` to `(areaId, noteId)`.
 
