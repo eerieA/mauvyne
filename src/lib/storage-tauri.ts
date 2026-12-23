@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
-import { readTextFile, writeTextFile, remove, mkdir, readDir, exists, rename, stat, watch, type WatchEvent } from '@tauri-apps/plugin-fs'
-import { ChangedOutsideError, type StorageAdapter, type Note, type Folder, type MovedNote, type OutsideChanges } from './storage'
+import { readFile, readTextFile, writeTextFile, remove, mkdir, readDir, exists, rename, stat, watch, type WatchEvent } from '@tauri-apps/plugin-fs'
+import { ChangedOutsideError, type StorageAdapter, type Note, type Folder, type MovedNote, type OutsideChanges, type UnreadableItem } from './storage'
 import { replaceBody, splitFrontmatter, toLf, type FileParts } from './frontmatter'
 import { folderIdsWithin } from './folderPaths'
 import { fingerprint, matchRenames } from './outsideRenames'
@@ -36,23 +36,73 @@ export function pickVaultPath(): Promise<string | null> {
 interface Listing {
   folders: string[]  // each after the folder it is in
   notes: string[]
+  unreadable: UnreadableItem[]
+}
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+// Whether something is at `path`. What the system won't answer for is there, but closed to Lichra.
+const isThere = (path: string) => exists(path).catch(() => true)
+
+// Whether `path` is one of `items` or in one, so that nothing is known about it except that it
+// may still be there.
+function isUnreadable(path: string, items: UnreadableItem[]): boolean {
+  const key = pathKey(path)
+  return items.some((item) => key === pathKey(item.path) || key.startsWith(`${pathKey(item.path)}/`))
+}
+
+// The text of a note's file. Throws if it isn't UTF-8: `readTextFile` would put replacement
+// characters where the unknown bytes are, and the next save would write those over them.
+async function readNoteText(path: string): Promise<string> {
+  const bytes = await readFile(path)
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    throw new Error('it is not UTF-8 text')
+  }
+}
+
+// Links are listed, not followed: following one out of the vault would need access outside it.
+// The system doesn't say what a refused link points to, so the name decides whether it would show.
+function mayBeShown(linkName: string): boolean {
+  return !isSkippedFolder(linkName) && (linkName.endsWith('.md') || !linkName.includes('.'))
 }
 
 async function listDir(vault: string, dir = ''): Promise<Listing> {
-  const found: Listing = { folders: [], notes: [] }
-  await Promise.all((await readDir(vault + dir)).map(async ({ name, isDirectory }) => {
+  const found: Listing = { folders: [], notes: [], unreadable: [] }
+  await Promise.all((await readDir(vault + dir)).map(async ({ name, isDirectory, isSymlink }) => {
     const path = `${dir}/${name}`
-    if (isDirectory) {
+    if (isSymlink) {
+      if (mayBeShown(name)) found.unreadable.push({ path, reason: 'it is a symlink or junction, which Lichra does not follow' })
+    } else if (isDirectory) {
       if (isSkippedFolder(name)) return
-      const inside = await listDir(vault, path)
+      let inside: Listing
+      try {
+        inside = await listDir(vault, path)
+      } catch (e) {
+        // Gone since it was listed, perhaps with the whole vault, so this listing can't be trusted
+        if (!(await isThere(vault + path))) throw e
+        found.unreadable.push({ path, reason: messageOf(e) })
+        return
+      }
       found.folders.push(path, ...inside.folders)
       found.notes.push(...inside.notes)
+      found.unreadable.push(...inside.unreadable)
     } else if (name.endsWith('.md') && !isSkippedFile(name)) {
       found.notes.push(path)
     }
   }))
   return found
 }
+
+interface Scanned {
+  notes: Note[]
+  folders: Folder[]
+  unreadable: UnreadableItem[]  // those in the listing too, sorted by path
+}
+
+const isSameList = (a: UnreadableItem[], b: UnreadableItem[]) => JSON.stringify(a) === JSON.stringify(b)
+const sorted = (items: UnreadableItem[]) => [...items].sort((a, b) => (a.path < b.path ? -1 : 1))
 
 // Reads what `listing` has and the maps don't. Ids are new on every call: they identify notes
 // and folders in memory only.
@@ -61,7 +111,7 @@ async function readUnknown(
   listing: Listing,
   knownFolders: Map<string, string>,  // path to id
   knownNotes: Map<string, string>,
-): Promise<{ notes: Note[]; folders: Folder[] }> {
+): Promise<Scanned> {
   const folderIds = new Map<string, string | null>([['', null], ...knownFolders])
   const folders: Folder[] = []
   for (const path of listing.folders) {
@@ -70,17 +120,23 @@ async function readUnknown(
     folderIds.set(path, folder.id)
     folders.push(folder)
   }
-  const notes = await Promise.all(listing.notes.filter((path) => !knownNotes.has(path)).map(async (path) => {
-    const [raw, info] = await Promise.all([readTextFile(vault + path), stat(vault + path)])
-    return {
-      id: crypto.randomUUID(),
-      title: nameOf(path).slice(0, -'.md'.length),
-      content: toLf(splitFrontmatter(raw).body),
-      folderId: folderIds.get(parentOf(path))!,
-      updatedAt: info.mtime?.getTime() ?? 0,
+  const notes: Note[] = []
+  const unreadable = [...listing.unreadable]
+  await Promise.all(listing.notes.filter((path) => !knownNotes.has(path)).map(async (path) => {
+    try {
+      const [raw, info] = await Promise.all([readNoteText(vault + path), stat(vault + path)])
+      notes.push({
+        id: crypto.randomUUID(),
+        title: nameOf(path).slice(0, -'.md'.length),
+        content: toLf(splitFrontmatter(raw).body),
+        folderId: folderIds.get(parentOf(path))!,
+        updatedAt: info.mtime?.getTime() ?? 0,
+      })
+    } catch (e) {
+      if (await isThere(vault + path)) unreadable.push({ path, reason: messageOf(e) })
     }
   }))
-  return { notes, folders }
+  return { notes, folders, unreadable: sorted(unreadable) }
 }
 
 // ── Watcher events ─────────────────────────────────────────────────────────
@@ -217,6 +273,8 @@ export function createTauriAdapter(vault: string): VaultAdapter {
   let loaded = false
   let stale = nothingStale()
   let cacheText = '{}'  // as in CACHE_FILE
+  let cachedPrints = new Map<string, string>()  // what `cacheText` says
+  let unreadable: UnreadableItem[] = []  // as last reported
 
   function remember(added: { notes: Note[]; folders: Folder[] }) {
     for (const f of added.folders) folders.set(f.id, { ...f })
@@ -248,7 +306,8 @@ export function createTauriAdapter(vault: string): VaultAdapter {
       if (!(await exists(vault + CACHE_FILE))) return new Map()
       const text = await readTextFile(vault + CACHE_FILE)
       cacheText = text
-      return new Map(Object.entries<string>(JSON.parse(text)))
+      cachedPrints = new Map(Object.entries<string>(JSON.parse(text)))
+      return cachedPrints
     } catch (e) {
       console.warn('Could not read the rename cache:', e)
       return new Map()
@@ -257,12 +316,15 @@ export function createTauriAdapter(vault: string): VaultAdapter {
 
   async function updateCache() {
     try {
-      const prints = [...await currentPrints()].sort(([a], [b]) => (a < b ? -1 : 1))
-      const text = JSON.stringify(Object.fromEntries(prints), null, 1)
+      // A note that can't be read now keeps its entry, so a later rename of it is still found
+      const kept = [...cachedPrints].filter(([path]) => isUnreadable(path, unreadable))
+      const prints = new Map([...kept, ...await currentPrints()])
+      const text = JSON.stringify(Object.fromEntries([...prints].sort(([a], [b]) => (a < b ? -1 : 1))), null, 1)
       if (text === cacheText) return
       await mkdir(vault + CACHE_FOLDER, { recursive: true })
       await writeTextFile(vault + CACHE_FILE, text)
       cacheText = text
+      cachedPrints = prints
     } catch (e) {
       console.warn('Could not write the rename cache:', e)
     }
@@ -273,7 +335,8 @@ export function createTauriAdapter(vault: string): VaultAdapter {
     if (before.size === 0) return []
     const now = await currentPrints()
     const missingFrom = (a: Map<string, string>, b: Map<string, string>) => new Map([...a].filter(([path]) => !b.has(path)))
-    const matched = matchRenames(missingFrom(before, now), missingFrom(now, before))
+    const vanished = new Map([...missingFrom(before, now)].filter(([path]) => !isUnreadable(path, unreadable)))
+    const matched = matchRenames(vanished, missingFrom(now, before))
     const ids = new Map([...idsByPath()].map(([path, id]) => [pathKey(path), id]))
     return [...matched].map(([from, to]) => ({ id: ids.get(to)!, from: linkPath(from) }))
   }
@@ -300,11 +363,19 @@ export function createTauriAdapter(vault: string): VaultAdapter {
     const listed = new Set([...listing.folders, ...listing.notes])
 
     const reread = [...noteIds].filter(([path]) => listed.has(path) && isStale(changed, path))
-    const current = await Promise.all(reread.map(async ([path, id]) => {
+    const current: OutsideChanges['changedNotes'] = []
+    const closed = [...added.unreadable]
+    await Promise.all(reread.map(async ([path, id]) => {
       const known = notes.get(id)!
-      return { id, known: known.body, stored: toLf(partsOf(await readTextFile(vault + path), known).body) }
+      try {
+        current.push({ id, known: known.body, stored: toLf(partsOf(await readNoteText(vault + path), known).body) })
+      } catch (e) {
+        stale.notes.add(pathKey(path))  // look at it again with the next event
+        if (await isThere(vault + path)) closed.push({ path, reason: messageOf(e) })
+      }
     }))
-    const gone = [...noteIds].filter(([path]) => !listed.has(path)).map(([, id]) => id)
+    const isGone = (path: string) => !listed.has(path) && !isUnreadable(path, closed)
+    const gone = [...noteIds].filter(([path]) => isGone(path)).map(([, id]) => id)
     const moves = await findMoves(gone, added, changed.renames)
     const movedIds = new Set(moves.map((m) => m.id))
     const arrivals = new Set(moves.map((m) => m.now))
@@ -314,8 +385,9 @@ export function createTauriAdapter(vault: string): VaultAdapter {
       addedFolders: added.folders,
       removedNotes: gone.filter((id) => !movedIds.has(id)).map((id) => ({ id, known: notes.get(id)!.body })),
       movedNotes: moves.map(({ id, from, now }) => ({ id, from, title: now.title, folderId: now.folderId })),
-      removedFolders: [...folderIds].filter(([path]) => !listed.has(path)).map(([, id]) => id),
+      removedFolders: [...folderIds].filter(([path]) => isGone(path)).map(([, id]) => id),
       changedNotes: current.filter((n) => n.stored !== n.known),
+      ...(isSameList(sorted(closed), unreadable) ? {} : { unreadable: sorted(closed) }),
     }
   }
 
@@ -333,9 +405,10 @@ export function createTauriAdapter(vault: string): VaultAdapter {
       stale.renames.unshift(...changed.renames)
       throw e
     }
-    if (Object.values(changes).every((list) => list.length === 0)) return
+    if (!changes.unreadable && Object.values(changes).every((list) => list.length === 0)) return
 
     const left = apply(changes)
+    unreadable = changes.unreadable ?? unreadable
     for (const { id, stored } of changes.changedNotes) if (!left.has(id)) notes.get(id)!.body = stored
     for (const { id } of changes.removedNotes) if (!left.has(id)) notes.delete(id)
     for (const id of changes.removedFolders) if (!left.has(id)) folders.delete(id)
@@ -352,6 +425,7 @@ export function createTauriAdapter(vault: string): VaultAdapter {
       folders = new Map()
       notes = new Map()
       remember(scanned)
+      unreadable = scanned.unreadable
       loaded = true
       return { ...scanned, movedNotes: await movedSinceLastRun() }
     },
@@ -362,7 +436,7 @@ export function createTauriAdapter(vault: string): VaultAdapter {
       const source = known ? await ifExists(notePath(vault, known, folders)) : null
       await refuseOccupied(target, source)
 
-      const raw = source === null ? '' : await readTextFile(source)
+      const raw = source === null ? '' : await readNoteText(source)
       const parts = partsOf(raw, known)
       const stored = toLf(parts.body)
       const changedOutside = source !== null && stored !== known!.body

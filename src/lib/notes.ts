@@ -1,6 +1,6 @@
 import { batch, createSignal } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
-import { ChangedOutsideError, type Note, type Folder, type MovedNote, type OutsideChanges, type StorageAdapter } from './storage'
+import { ChangedOutsideError, type Note, type Folder, type MovedNote, type OutsideChanges, type StorageAdapter, type UnreadableItem } from './storage'
 import { folderChain, folderIdsWithin } from './folderPaths'
 import { linkIndex, linkIndexBefore, planLinkUpdates, type LinkIndex } from './wikilinks'
 import { freeTitle, isSkippedFolder, nameProblem, sameTitle } from './titles'
@@ -85,6 +85,9 @@ export function createNotesStore(adapter: StorageAdapter) {
 
   // The latest storage failure, shown to the user until dismissed
   const [storageError, setStorageError] = createSignal<string | null>(null)
+
+  // What storage holds but can't read, shown to the user until dismissed or changed
+  const [unreadable, setUnreadable] = createSignal<UnreadableItem[]>([])
 
   function reportError(action: string, e: unknown) {
     console.error(`${action}:`, e)
@@ -171,6 +174,7 @@ export function createNotesStore(adapter: StorageAdapter) {
   function applyOutsideChanges(changes: OutsideChanges): Set<string> {
     const left = new Set<string>()
     batch(() => {
+      if (changes.unreadable) setUnreadable(changes.unreadable)
       for (const { id, known, stored } of changes.changedNotes) {
         const note = getNoteById(id)
         if (!note || note.content === stored) continue
@@ -563,7 +567,8 @@ export function createNotesStore(adapter: StorageAdapter) {
   }
 
   async function load() {
-    const { notes: loadedNotes, folders: loadedFolders, movedNotes = [] } = await adapter.loadAll()
+    const { notes: loadedNotes, folders: loadedFolders, movedNotes = [], unreadable = [] } = await adapter.loadAll()
+    setUnreadable(unreadable)
     setNotes(loadedNotes)
     setFolders(loadedFolders)
     rebuildIndex()
@@ -603,6 +608,8 @@ export function createNotesStore(adapter: StorageAdapter) {
     storageError,
     reportError,
     dismissStorageError: () => setStorageError(null),
+    unreadable,
+    dismissUnreadable: () => setUnreadable([]),
   }
 }
 

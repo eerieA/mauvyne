@@ -21,7 +21,8 @@ export type Note = {
 // `deleteFolder` deletes everything in the folder too. A delete that rejects has deleted nothing.
 export interface StorageAdapter {
   // `movedNotes` are notes renamed or moved by another tool since storage was last open.
-  loadAll(): Promise<{ notes: Note[]; folders: Folder[]; movedNotes?: MovedNote[] }>
+  // What can't be read is left out and listed in `unreadable`, and the rest still loads.
+  loadAll(): Promise<{ notes: Note[]; folders: Folder[]; movedNotes?: MovedNote[]; unreadable?: UnreadableItem[] }>
   saveNote(note: Note, replacing?: string): Promise<void>
   deleteNote(id: string): Promise<void>
   saveFolder(folder: Folder): Promise<void>
@@ -35,6 +36,12 @@ export interface StorageAdapter {
 export interface MovedNote {
   id: string
   from: string
+}
+
+// A note or folder that is in storage but can't be shown. `path` starts at the root, e.g. `/Work/Plan.md`.
+export interface UnreadableItem {
+  path: string
+  reason: string
 }
 
 export class ChangedOutsideError extends Error {
@@ -53,4 +60,6 @@ export interface OutsideChanges {
   // Now at this title and folder, which may be one of `addedFolders`
   movedNotes: (MovedNote & Pick<Note, 'title' | 'folderId'>)[]
   changedNotes: { id: string; known: string; stored: string }[]
+  // Everything that can't be read now, present only if that changed
+  unreadable?: UnreadableItem[]
 }

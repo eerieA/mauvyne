@@ -10,6 +10,7 @@ const tauri = vi.hoisted(() => ({
   saved: '/old' as string | undefined,
   picked: null as string | null,
   unreadable: new Set<string>(),
+  skipped: undefined as { path: string; reason: string }[] | undefined,
   readOnly: false,
   rememberFails: false,
   requestClose: undefined as (() => void) | undefined,
@@ -51,7 +52,7 @@ vi.mock('../storage-tauri', () => ({
     loadAll: async () => {
       tauri.log.push(`load ${vault}`)
       if (tauri.unreadable.has(vault)) throw new Error('unreadable')
-      return { notes: [{ id: `${vault}-id`, title: `Note in ${vault}`, content: '', folderId: null, updatedAt: 1 }], folders: [] }
+      return { notes: [{ id: `${vault}-id`, title: `Note in ${vault}`, content: '', folderId: null, updatedAt: 1 }], folders: [], unreadable: tauri.skipped }
     },
     saveNote: async (n) => {
       await new Promise((r) => setTimeout(r, 0))
@@ -100,7 +101,7 @@ beforeEach(() => {
   Object.assign(window, { __TAURI_INTERNALS__: {} })
   Element.prototype.scrollIntoView = () => {}
   vi.spyOn(console, 'error').mockImplementation(() => {})
-  Object.assign(tauri, { saved: '/old', picked: '/new', readOnly: false, rememberFails: false, watchFails: false })
+  Object.assign(tauri, { saved: '/old', picked: '/new', readOnly: false, rememberFails: false, watchFails: false, skipped: undefined })
   tauri.watching.clear()
   tauri.unreadable.clear()
 })
@@ -199,6 +200,23 @@ describe('changing the vault', () => {
     dispose = render(() => <Sidebar store={store} onOpenTab={() => {}} vaultPath={null} onChangeVault={() => {}} />, document.body)
     expect(button('+ Note')).toBeDefined()
     expect(button('Change vault')).toBeUndefined()
+  })
+})
+
+describe('files that cannot be read', () => {
+  const notice = () => document.querySelector('.unreadable')
+
+  it('names each with its reason beside an error, until dismissed', async () => {
+    tauri.skipped = [{ path: '/Work/Old.md', reason: 'it is not UTF-8 text' }, { path: '/Shared', reason: 'forbidden' }]
+    tauri.watchFails = true
+    await start()
+    expect(notice()!.textContent).toContain("2 items in the vault can't be read")
+    expect([...notice()!.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Work/Old.md: it is not UTF-8 text', 'Shared: forbidden'])
+    expect(banner()).toContain('not supported')
+
+    notice()!.querySelector('button')!.click()
+    expect(notice()).toBeNull()
+    expect(banner()).toContain('not supported')
   })
 })
 

@@ -166,6 +166,15 @@ Both run in the adapter's queue, so neither sees a half-finished save. When both
 
 A folder that can't be watched still opens, with a message that outside changes won't show. The save check works without the watcher.
 
+### Files Lichra can't read (desktop)
+
+One closed file must not keep the rest of the vault shut, so the scan leaves out what it can't read, lists it with the reason, and loads everything else. Only failing to read the vault folder itself stops a load. The list has files and folders Lichra has no access to, and:
+
+- **Files that aren't UTF-8.** Decoding them anyway would replace the unknown bytes, and the next save would write that over the file. A save checks this again.
+- **Symlinks and junctions.** Lichra doesn't follow them, because one that leaves the vault would need access outside it. Where one points can't always be read, so the name decides whether it is listed: `.md` or no extension.
+
+A note or folder that becomes unreadable while open stays, with any unsaved text, because failing to read something doesn't mean it was deleted. For the same reason it keeps its entry in the rename cache.
+
 ### Renames made outside Lichra (desktop)
 
 `matchRenames` in `src/lib/outsideRenames.ts` pairs notes that vanished with notes that appeared, and Lichra then asks whether to update the links to them.

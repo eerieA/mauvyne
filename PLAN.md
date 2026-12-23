@@ -115,3 +115,52 @@ The vault folder is the database: no index file, no Lichra-specific frontmatter.
 **Files changed:** `src/lib/storage-tauri.ts`, `src-tauri/Cargo.toml`, `src-tauri/capabilities/default.json`, new settings UI component.
 
 **Verify:** editing a note in VS Code while Lichra is open reloads it; Lichra's own saves don't trigger reloads; switching vault reloads all notes from the new path; renaming a linked note in Finder while Lichra is closed prompts to update links on next launch; deleting `.lichra/` loses nothing but rename detection.
+
+### Phase 6 - Reliability follow-ups
+
+Four independent parts, in this order. 6a comes first because it can lock the user out of a vault or damage a file.
+
+#### Phase 6a - Files Lichra can't read (completed)
+
+Today `loadAll` reads every note at once, and one failure rejects the whole load. Any `.md` file or folder the user has no permission to read, or a symlink the fs scope refuses, stops the vault from opening. Two related problems come from the same scan:
+- A file that isn't UTF-8 loads with its unknown bytes replaced by `\uFFFD`, and the next edit saves that over the original.
+- A folder that is a symlink or a Windows junction is left out without a word. A symlinked note that does load is replaced by a normal file on its first save, because a save renames a new file over it.
+
+**Decision:** symlinks and junctions are listed, not followed. Following one that leaves the vault would mean giving the webview access outside it. Links written in notes, to web pages or other notes, have nothing to do with this.
+
+1. Adapter: read each file on its own. A file that can't be read, isn't valid UTF-8, or is a symlink becomes an entry with its path and the reason, not a note. So does a folder that can't be read or is a symlink or junction. One whose name has an extension other than `.md` is left out, as such files are.
+2. Port: `loadAll` and `OutsideChanges` can carry that list. It is optional, as `movedNotes` is, because browser mode has no such files.
+3. Rename cache: an unreadable file still exists, so keep its entry. Otherwise it looks deleted, and could be matched as the source of a rename.
+4. UI: a dismissible message with the number of files, their paths and reasons. It shows again only when the list changes, not on every watcher event.
+5. A note that becomes unreadable while open stays, with its unsaved text, and so does everything in a folder that becomes unreadable. Neither may be taken for deleted.
+
+**Verify:** adapter tests with one unreadable file, one that isn't UTF-8, a symlinked note, a symlinked folder and an unreadable folder: the other notes load, the list names each, and no file changes. A test that an unreadable file causes no rename question. By hand: on Windows, a file with read access denied and a folder junction; on macOS or Linux, relative and absolute symlinks, inside and outside the vault.
+
+#### Phase 6b - Mermaid update
+
+Notes can come from other people, and Mermaid renders what is in them. Versions up to 11.16.0 let a crafted diagram hang the app or inject HTML and CSS.
+
+1. `npm install mermaid@^11.17.2`, then `npm update dompurify uuid`, which Mermaid uses. Nothing else, in its own commit.
+2. Leave the other advisories. `seroval` is only used by Solid's server rendering, which isn't in the build, and `katex` needs another flaw first and has no fix in the range Mermaid accepts. The rest are development tools, updated when there is another reason to.
+
+**Verify:** `npm audit --omit=dev` lists only `seroval` and the `katex` advisory (`mermaid` may be listed for it). In the release build, a flowchart, sequence, class, state and Gantt diagram look as before, one with a syntax error shows its source, and the console has no CSP errors.
+
+#### Phase 6c - Tests for the IndexedDB adapter
+
+1. Add `fake-indexeddb` as a dev dependency.
+2. Move what both adapters promise into one suite that takes a function creating an adapter, and run it for both: a note and a nested folder survive a reload, renaming keeps the content, deleting removes only that note, deleting a folder removes everything in it, and a delete that fails removes nothing. Compare by folder path and title, because the desktop adapter gives new ids on each load. Frontmatter, outside changes and names taken on disk stay in the desktop tests.
+3. IndexedDB only: the upgrade from version 1 turns folder paths into folder records and keeps every note.
+4. IndexedDB only: a write whose transaction aborts after the request succeeded must reject. `saveNote`, `deleteNote` and `saveFolder` wait for the request and not the transaction, so this test is expected to fail first. Fix it by waiting for the transaction, as `deleteFolder` does.
+
+**Verify:** the shared suite passes for both adapters, and the test in step 4 fails before the fix and passes after.
+
+#### Phase 6d - Web links open in the browser
+
+Clicking a web link in the preview loads the site in the Lichra window, in place of the app. Text typed in the last 300 ms is probably lost too, because the save on closing the window doesn't run.
+
+1. Preview: a click on a link with an `http`, `https` or `mailto` address opens it outside Lichra, through Tauri's opener plugin on desktop and a new tab in the browser. Any other address does nothing. Wikilinks work as before.
+2. Capability: allow the opener only those three kinds of address, and not opening files.
+3. Rust: refuse any navigation of the window away from the app, so a link that gets past step 1 can't replace it.
+4. Turn off links for bare file names, as planned in `docs/engineering/tech-debt.md`.
+
+**Verify:** a test that a click on a web link asks to open that address and leaves the page alone, and that one on a `javascript:` or `file:` address does nothing. In the release build: a click opens the default browser and Lichra stays, with text typed just before still there, and `location.href = 'https://example.com'` in the console does nothing.

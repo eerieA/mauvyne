@@ -12,6 +12,9 @@ const fs = vi.hoisted(() => {
   const dirs = new Set<string>()
   const mtimes = new Map<string, number>()
   const options = { caseSensitive: false }
+  const links = new Set<string>()  // symlinks and junctions, which are also in `files`
+  const denied = new Set<string>()  // files and folders that exist but can't be read
+  const refuse = (p: string) => { if (denied.has(p)) throw new Error(`forbidden path: ${p}`) }
   const watchers = new Set<(event: WatchEvent) => void>()
   let clock = 0
   const parentOf = (p: string) => p.slice(0, p.lastIndexOf('/'))
@@ -33,9 +36,11 @@ const fs = vi.hoisted(() => {
     dirs,
     mtimes,
     options,
+    links,
+    denied,
     emit(type: WatchEvent['type'], ...paths: string[]) { for (const cb of watchers) cb({ type, paths, attrs: {} }) },
     async watch(_: string, cb: (event: WatchEvent) => void) { watchers.add(cb); return () => { watchers.delete(cb) } },
-    reset() { watchers.clear(); files.clear(); dirs.clear(); mtimes.clear(); clock = 0; options.caseSensitive = false },
+    reset() { links.clear(); denied.clear(); watchers.clear(); files.clear(); dirs.clear(); mtimes.clear(); clock = 0; options.caseSensitive = false },
     async exists(p: string) { await ipc(); return find(p) !== undefined },
     async stat(p: string) {
       await ipc()
@@ -52,6 +57,13 @@ const fs = vi.hoisted(() => {
       const content = files.get(mustFind(p))
       if (content === undefined) throw new Error(`not a file: ${p}`)
       return content
+    },
+    async readFile(p: string) {
+      await ipc()
+      refuse(p)
+      const content = files.get(mustFind(p))
+      if (content === undefined) throw new Error(`not a file: ${p}`)
+      return new TextEncoder().encode(content)
     },
     async writeTextFile(p: string, content: string) {
       await ipc()
@@ -90,10 +102,11 @@ const fs = vi.hoisted(() => {
     },
     async readDir(p: string) {
       await ipc()
+      refuse(p)
       const stored = mustFind(p)
       return [...dirs, ...files.keys()]
         .filter((k) => parentOf(k) === stored)
-        .map((k) => ({ name: nameOf(k), isDirectory: dirs.has(k) }))
+        .map((k) => ({ name: nameOf(k), isDirectory: dirs.has(k), isSymlink: links.has(k) }))
     },
   }
 })
@@ -353,6 +366,52 @@ describe('Tauri adapter scan', () => {
 
     expect(notes[0]).toMatchObject({ title: 'Real', content: 'body\nmore', updatedAt: fs.mtimes.get('/vault/Real.md') })
     expect(notes[0].id).not.toBe('x')
+  })
+})
+
+describe('Tauri adapter with files it cannot read', () => {
+  // Bytes that aren't UTF-8, as an old Windows editor writes "café"
+  const latin = (path: string) => {
+    const { readFile } = fs
+    vi.spyOn(fs, 'readFile').mockImplementation(async (p) => (p === path ? Uint8Array.of(0x63, 0x61, 0x66, 0xe9) : readFile(p)))
+  }
+
+  it('loads everything else and lists each with a reason, changing no file', async () => {
+    await fs.mkdir('/vault/Private')
+    await fs.mkdir('/vault/Work')
+    const names = ['A.md', 'Denied.md', 'Latin.md', 'Linked.md', 'Linked folder', 'photo.png', '.hidden', 'Private/B.md', 'Work/C.md', 'Work/Denied.md']
+    for (const name of names) await fs.writeTextFile(`/vault/${name}`, 'x')
+    for (const name of ['Linked.md', 'Linked folder', 'photo.png', '.hidden']) fs.links.add(`/vault/${name}`)
+    for (const name of ['Denied.md', 'Private', 'Work/Denied.md']) fs.denied.add(`/vault/${name}`)
+    latin('/vault/Latin.md')
+    const before = vaultFiles()
+
+    const { notes, folders, unreadable } = await createTauriAdapter('/vault').loadAll()
+    expect(notes.map((n) => n.title).sort()).toEqual(['A', 'C'])
+    expect(folders.map((f) => f.name)).toEqual(['Work'])
+    expect(unreadable).toEqual([
+      { path: '/Denied.md', reason: 'forbidden path: /vault/Denied.md' },
+      { path: '/Latin.md', reason: 'it is not UTF-8 text' },
+      { path: '/Linked folder', reason: 'it is a symlink or junction, which Lichra does not follow' },
+      { path: '/Linked.md', reason: 'it is a symlink or junction, which Lichra does not follow' },
+      { path: '/Private', reason: 'forbidden path: /vault/Private' },
+      { path: '/Work/Denied.md', reason: 'forbidden path: /vault/Work/Denied.md' },
+    ])
+    expect(vaultFiles()).toEqual(before)
+  })
+
+  it('does not save over a note that stopped being UTF-8', async () => {
+    await fs.writeTextFile('/vault/A.md', 'a')
+    const adapter = createTauriAdapter('/vault')
+    const [a] = (await adapter.loadAll()).notes
+    latin('/vault/A.md')
+    await expect(adapter.saveNote({ ...a, content: 'mine' })).rejects.toThrow('not UTF-8')
+    expect(vaultFiles()).toEqual([['/vault/A.md', 'a']])
+  })
+
+  it('still fails when the vault itself cannot be read', async () => {
+    fs.denied.add('/vault')
+    await expect(createTauriAdapter('/vault').loadAll()).rejects.toThrow('forbidden path: /vault')
   })
 })
 
@@ -684,6 +743,55 @@ describe('notes store watching the vault', () => {
     expect(find('A')!.content).toBe('v2')
   })
 
+  it('keeps a note that becomes unreadable, still shows other changes, and reads it again later', async () => {
+    const { store, errors, handled, find } = await openVault({ '/vault/A.md': 'a', '/vault/B.md': 'b' })
+    store.updateContent(find('A')!.id, 'mine')
+    await fs.writeTextFile('/vault/B.md', 'b2')
+    fs.denied.add('/vault/A.md')
+    fs.emit(edited, '/vault/A.md', '/vault/B.md')
+    await handled()
+    expect(errors).toEqual([])
+    expect(store.unreadable().map((u) => u.path)).toEqual(['/A.md'])
+    expect(find('A')!.content).toBe('mine')
+    expect(find('B')!.content).toBe('b2')
+
+    fs.denied.clear()
+    fs.emit(created, '/vault/x.png')
+    await handled()
+    expect(store.unreadable()).toEqual([])
+    await store.flush()
+    expect(fs.files.get('/vault/A.md')).toBe('mine')
+  })
+
+  it('does not take a folder it can no longer read for a deleted one', async () => {
+    const { store, handled, find } = await openVault({ '/vault/Work/Sub/A.md': 'a', '/vault/B.md': 'b' })
+    fs.denied.add('/vault/Work')
+    fs.emit(created, '/vault/Work')
+    await handled()
+    expect(find('A')).toBeDefined()
+    expect(store.folders.map((f) => f.name).sort()).toEqual(['Sub', 'Work'])
+    expect(store.unreadable().map((u) => u.path)).toEqual(['/Work'])
+  })
+
+  it('shows what it cannot read again only when that changes', async () => {
+    const { store, handled } = await openVault({ '/vault/A.md': 'a', '/vault/B.md': 'b' })
+    fs.links.add('/vault/B.md')
+    await fs.writeTextFile('/vault/C.md', 'c')
+    fs.links.add('/vault/C.md')
+    fs.emit(created, '/vault/C.md')
+    await handled()
+    expect(store.unreadable().map((u) => u.path)).toEqual(['/B.md', '/C.md'])
+    store.dismissUnreadable()
+    fs.emit(edited, '/vault/A.md')
+    await handled()
+    expect(store.unreadable()).toEqual([])
+
+    await fs.remove('/vault/C.md')
+    fs.emit(removed, '/vault/C.md')
+    await handled()
+    expect(store.unreadable().map((u) => u.path)).toEqual(['/B.md'])
+  })
+
   it('stops when told to', async () => {
     const adapter = createTauriAdapter('/vault')
     const apply = vi.fn(() => new Set<string>())
@@ -821,6 +929,20 @@ describe('renames made outside Lichra', () => {
       expect(store.linkPrompt()).toBeNull()
       expect(store.notes).toHaveLength(2)
       expect(Object.keys(JSON.parse(fs.files.get(CACHE)!))).toEqual(['/Goals.md', '/Hub.md'])
+    })
+
+    it('does not take a note it cannot read for a renamed one, and remembers it for later', async () => {
+      await files({ '/vault/Work/Plan.md': 'plan', '/vault/Hub.md': '[[Plan]]' })
+      await open()
+      fs.denied.add('/vault/Work')
+      await files({ '/vault/Copy.md': 'plan' })
+      expect((await open()).store.linkPrompt()).toBeNull()
+
+      await fs.remove('/vault/Copy.md')
+      await open()  // forgets the copy, which would make the match below ambiguous
+      fs.denied.clear()
+      await fs.rename('/vault/Work/Plan.md', '/vault/Work/Goals.md')
+      expect((await open()).store.linkPrompt()).toMatchObject({ moves: [{ from: 'Work/Plan', to: 'Work/Goals' }] })
     })
 
     it('still saves notes when the cache cannot be written', async () => {

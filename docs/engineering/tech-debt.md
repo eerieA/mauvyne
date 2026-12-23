@@ -43,6 +43,8 @@
 | 37 | On macOS and Linux the rename cache was refused, so renames made while Lichra was closed went unnoticed | The cache folder is allowed by name (`vault_path.rs`) |
 | 38 | An unreadable preferences file looked like a first launch and was overwritten on exit | Reading it fails with an error, and only picking a vault replaces it (`vault_path.rs`) |
 | 39 | The CSP blocked Tauri's IPC protocol in release builds, so every call fell back to a slower one | `connect-src` allows it (`tauri.conf.json`) |
+| 40 | One note or folder that couldn't be read stopped the whole vault from opening | It is listed with the reason and the rest loads (`storage-tauri.ts`) |
+| 41 | A note that wasn't UTF-8 loaded with replacement characters, which the next save wrote over the original | It is listed as unreadable, and a save refuses it too (`readNoteText`) |
 
 ## Open
 

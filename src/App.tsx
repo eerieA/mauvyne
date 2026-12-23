@@ -1,4 +1,4 @@
-import { createSignal, createEffect, createMemo, onCleanup, Show } from 'solid-js'
+import { createSignal, createEffect, createMemo, onCleanup, For, Show } from 'solid-js'
 import pinIcon from './assets/icons/pin.svg'
 import Editor from './editor/Editor'
 import TabStrip from './editor/TabStrip'
@@ -334,14 +334,27 @@ function Workspace(props: WorkspaceProps) {
         <Editor note={store.currentNote()} onInput={handleInput} notes={store.notes as Note[]} links={links()} />
       </div>
       <Preview html={html()} onClick={handlePreviewClick} />
-      <Show when={store.storageError()}>
-        {(message) => (
-          <div class="storage-error" role="alert">
-            <span>{message()}</span>
-            <button onClick={store.dismissStorageError}>Dismiss</button>
+      <div class="notices">
+        <Show when={store.unreadable().length > 0}>
+          <div class="notice unreadable" role="status">
+            <div>
+              {store.unreadable().length} {store.unreadable().length === 1 ? 'item' : 'items'} in the vault can't be read, so Lichra leaves {store.unreadable().length === 1 ? 'it' : 'them'} alone:
+              <ul>
+                <For each={store.unreadable()}>{({ path, reason }) => <li>{path.slice(1)}: {reason}</li>}</For>
+              </ul>
+            </div>
+            <button onClick={store.dismissUnreadable}>Dismiss</button>
           </div>
-        )}
-      </Show>
+        </Show>
+        <Show when={store.storageError()}>
+          {(message) => (
+            <div class="notice storage-error" role="alert">
+              <span>{message()}</span>
+              <button onClick={store.dismissStorageError}>Dismiss</button>
+            </div>
+          )}
+        </Show>
+      </div>
     </div>
   )
 }

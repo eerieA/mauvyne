@@ -103,6 +103,9 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 
 - In the file manager, mark a note's `.md` file read-only, then edit that note in Lichra. Verify a banner at the bottom names the note and the error within about a second, and that Dismiss hides it. Clear the read-only flag afterwards.
 - Close Lichra, rename the vault folder in the file manager, and start Lichra. Verify it shows "Could not open the vault" and creates no new folder. Restore the folder's name afterwards.
+- Close Lichra. In a scratch vault, deny yourself read access to one note (`icacls Note.md /deny "%USERNAME%:(R)"`), add a folder junction (`mklink /J Linked <folder>`), and save a note containing `é` as Windows-1252. Start Lichra. Verify the other notes open and a message lists all three with reasons, that Dismiss hides it, and that editing another note doesn't bring it back.
+- With Lichra open, restore access (`icacls Note.md /reset`) and edit the note in another program. Verify the note appears and the message now lists two.
+- On macOS or Linux, add relative and absolute symlinks to notes inside and outside the vault. Verify each is listed and none is replaced by a normal file.
 
 ## 14. Vault-only file access
 
