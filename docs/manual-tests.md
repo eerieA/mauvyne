@@ -109,6 +109,9 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 - Start Lichra with an existing vault. Verify notes and folders load, and that editing, creating, renaming and deleting notes and folders still work.
 - Close Lichra, move `%APPDATA%\dev.lichra.app\lichra-prefs.json` somewhere safe, and start Lichra. Pick a vault folder in the dialog. Verify it loads and a new note saves to disk. Close Lichra, start it again, and verify the same vault opens without the dialog. Put the original prefs file back afterwards.
 - With Lichra open (`npm run tauri dev`), run `await window.__TAURI_INTERNALS__.invoke('plugin:fs|exists', { path: 'C:\\Windows' })` in the dev tools console. Verify it prints `Uncaught forbidden path: C:\Windows, ...` (the console calls it uncaught because nothing catches the rejection). The same call with a path inside the vault prints `true`.
+- In the same console, run `await window.__TAURI_INTERNALS__.invoke('remember_vault_path', { path: 'C:\\Windows' })`. Verify it is refused with "was not chosen as a vault".
+- Close Lichra, copy the prefs file somewhere safe, replace its text with `{`, and start Lichra. Verify it says the saved vault path can't be read, and that closing Lichra leaves the file as it is. Start it again, choose the vault, restart, and verify it opens without asking.
+- On macOS or Linux, open a vault and verify `.lichra/renames.json` appears in it. Close Lichra, rename a note that others link to, start Lichra, and verify it offers to update the links.
 
 ## 15. Link updates after rename or creation
 

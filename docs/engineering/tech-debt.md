@@ -39,6 +39,10 @@
 | 33 | A note or folder left the sidebar even when deleting it failed, and came back on the next load | The store puts it back when storage refuses the delete (`notes.ts`) |
 | 34 | Text typed within 300 ms of closing the desktop window was lost | The window closes only after the store has saved everything (`App.tsx`) |
 | 35 | An edit made outside Lichra to an open vault was invisible until restart, and Lichra's next save of that note overwrote it | The vault is watched, and a save checks that the file still has the text Lichra last saw (`storage-tauri.ts`) |
+| 36 | The webview could save any path as the vault, which the next launch then allowed, and could write JSON files anywhere through the store plugin | Only Rust picks, saves and allows the vault, and the store plugin is gone (`vault_path.rs`) |
+| 37 | On macOS and Linux the rename cache was refused, so renames made while Lichra was closed went unnoticed | The cache folder is allowed by name (`vault_path.rs`) |
+| 38 | An unreadable preferences file looked like a first launch and was overwritten on exit | Reading it fails with an error, and only picking a vault replaces it (`vault_path.rs`) |
+| 39 | The CSP blocked Tauri's IPC protocol in release builds, so every call fell back to a slower one | `connect-src` allows it (`tauri.conf.json`) |
 
 ## Open
 

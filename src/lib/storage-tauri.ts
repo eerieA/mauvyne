@@ -1,7 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
 import { readTextFile, writeTextFile, remove, mkdir, readDir, exists, rename, stat, watch, type WatchEvent } from '@tauri-apps/plugin-fs'
-import { open as openDialog } from '@tauri-apps/plugin-dialog'
-import { load as loadStore } from '@tauri-apps/plugin-store'
 import { ChangedOutsideError, type StorageAdapter, type Note, type Folder, type MovedNote, type OutsideChanges } from './storage'
 import { replaceBody, splitFrontmatter, toLf, type FileParts } from './frontmatter'
 import { folderIdsWithin } from './folderPaths'
@@ -10,35 +8,26 @@ import { createSerialQueue } from './serialQueue'
 import { isSkippedFile, isSkippedFolder } from './titles'
 import { folderPath, notePath } from './vaultPaths'
 
-const STORE_FILE = 'lichra-prefs.json'
-const VAULT_KEY = 'vaultPath'
 const TEMPORARY = '.lichra-tmp'
-const CACHE_FOLDER = '/.lichra'
+const CACHE_FOLDER = '/.lichra'  // must match CACHE_FOLDER in `src-tauri/src/vault_path.rs`
 const CACHE_FILE = `${CACHE_FOLDER}/renames.json`
 const WATCH_DELAY_MS = 300  // so the several events of one save arrive together
 
 // ── Vault path ─────────────────────────────────────────────────────────────
 
-export async function savedVaultPath(): Promise<string | undefined> {
-  return (await loadStore(STORE_FILE)).get<string>(VAULT_KEY)
+// The commands are in `src-tauri/src/vault_path.rs`, which also lets the webview reach the vault.
+
+export function savedVaultPath(): Promise<string | null> {
+  return invoke('saved_vault_path')
 }
 
-export async function rememberVaultPath(path: string): Promise<void> {
-  const store = await loadStore(STORE_FILE)
-  await store.set(VAULT_KEY, path)
-  await store.save()
+export function rememberVaultPath(path: string): Promise<void> {
+  return invoke('remember_vault_path', { path })
 }
 
-// Null when the user cancels. The fs capability allows no paths of its own. `recursive` makes
-// the dialog allow the chosen folder and everything in it for this session; on later launches
-// the Rust setup in `src-tauri/src/lib.rs` allows the saved path, so STORE_FILE and VAULT_KEY
-// must match it.
+// Null when the user cancels.
 export function pickVaultPath(): Promise<string | null> {
-  return openDialog({
-    title: 'Choose your Lichra vault folder',
-    directory: true,
-    recursive: true,
-  })
+  return invoke('pick_vault_path')
 }
 
 // ── Scan ───────────────────────────────────────────────────────────────────

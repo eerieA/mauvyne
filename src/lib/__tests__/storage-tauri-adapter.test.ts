@@ -113,8 +113,6 @@ const core = vi.hoisted(() => ({
   },
 }))
 vi.mock('@tauri-apps/api/core', () => core)
-vi.mock('@tauri-apps/plugin-dialog', () => ({ open: async () => null }))
-vi.mock('@tauri-apps/plugin-store', () => ({ load: async () => null }))
 
 import { createTauriAdapter } from '../storage-tauri'
 import { createNotesStore } from '../notes'

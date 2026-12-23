@@ -47,8 +47,9 @@ flowchart TD
     end
 
     subgraph Rust["Tauri (Rust), desktop only"]
-        Plugins["<b>Plugins</b><br/>fs, dialog, store"]
+        Plugins["<b>Plugins</b><br/>fs, dialog"]
         VaultRs["<b>Vault commands</b><br/>src-tauri/src/vault.rs<br/>Only paths inside the vault"]
+        VaultPathRs["<b>Vault path commands</b><br/>src-tauri/src/vault_path.rs<br/>Pick, remember and allow the vault"]
     end
 
     Vault[("<b>Vault folder</b><br/>.md files,<br/>the source of truth")]
@@ -71,9 +72,11 @@ flowchart TD
     TauriA -->|outside changes| Store
     TauriA --> Plugins
     TauriA --> VaultRs
+    TauriA --> VaultPathRs
     IdbA --> IDB
     Plugins <-->|read, write, watch| Vault
-    Plugins <-->|vault path| Prefs
+    VaultPathRs -->|folder picker| Plugins
+    VaultPathRs <-->|vault path| Prefs
     VaultRs -->|count files| Vault
     VaultRs -->|deleted items| Trash
     Others <-->|read, edit, rename| Vault
@@ -81,7 +84,7 @@ flowchart TD
     classDef part fill:#eef1fb,stroke:#7a86b8,color:#1c2233
     classDef data fill:#e3f3ea,stroke:#5f9c7b,color:#1c2233
     classDef outside fill:#f1f1f1,stroke:#888,color:#1c2233,stroke-dasharray:4 3
-    class App,Sidebar,Editor,Preview,Render,Pure,TauriA,IdbA,Plugins,VaultRs part
+    class App,Sidebar,Editor,Preview,Render,Pure,TauriA,IdbA,Plugins,VaultRs,VaultPathRs part
     class Vault,Prefs,Trash,IDB data
     class Others outside
     style Store fill:#3355dd,stroke:#2440b0,color:#fff
@@ -130,7 +133,7 @@ Deleting a note or folder moves it to the OS trash through a command in `src-tau
 
 ### Vault path persistence (desktop)
 
-On first launch the user picks a vault folder. That choice is saved by `@tauri-apps/plugin-store` in a file called `lichra-prefs.json` under the key `vaultPath`. The file lives in the OS app-data directory:
+On first launch the user picks a vault folder. That choice is saved in a file called `lichra-prefs.json` under the key `vaultPath`. The file lives in the OS app-data directory:
 
 | Platform | Path |
 |----------|------|
@@ -138,7 +141,9 @@ On first launch the user picks a vault folder. That choice is saved by `@tauri-a
 | macOS | `~/Library/Application Support/dev.lichra.app/lichra-prefs.json` |
 | Linux | `~/.local/share/dev.lichra.app/lichra-prefs.json` |
 
-The app identifier `dev.lichra.app` is set in `src-tauri/tauri.conf.json`. The relevant source is `src/lib/storage-tauri.ts`.
+The app identifier `dev.lichra.app` is set in `src-tauri/tauri.conf.json`. The relevant source is `src-tauri/src/vault_path.rs`.
+
+The webview can reach only the vault, and the saved path decides what the next launch allows. So only Rust reads and writes this file and opens the folder picker, and it refuses to save a folder the webview can't already reach. If the file can't be read, Lichra says so instead of treating it as a first launch, and picking a vault replaces it.
 
 **Change vault**, at the bottom of the sidebar, picks another folder. `changeVault` in `src/App.tsx` blocks editing, saves everything in the current vault, loads the new one, and only then switches and saves the choice. If a save or the load fails, the current vault stays open. Saving comes first because one vault can contain the other, and a scan made before the save would hold old text. The new vault gets a new store and `Workspace`, so open tabs and cached editor states go with the old one.
 
@@ -164,7 +169,7 @@ A folder that can't be watched still opens, with a message that outside changes 
 
 A text match counts only if exactly one vanished note and one new note have that text, and it isn't blank. Otherwise the links stay missing. Closing Lichra with the question open leaves the links as they are, and it isn't asked again.
 
-The cache is in the vault so that it moves with it. It is disposable: without it, only renames made since Lichra last ran go unnoticed. A failure to read or write it is logged and never stops a load or a save. Tauri refuses paths with a leading dot on macOS and Linux by default, so `src-tauri/tauri.conf.json` turns off `requireLiteralLeadingDot`.
+The cache is in the vault so that it moves with it. It is disposable: without it, only renames made since Lichra last ran go unnoticed. A failure to read or write it is logged and never stops a load or a save. Tauri refuses paths with a leading dot on macOS and Linux by default, so `src-tauri/src/vault_path.rs` allows the cache folder by name.
 
 ### Closing the window (desktop)
 
