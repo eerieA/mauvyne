@@ -75,6 +75,15 @@ function idbRequest<T>(req: IDBRequest<T>): Promise<T> {
   })
 }
 
+// Resolves once the browser has committed the writes. A request that succeeded can still be undone
+// after that, e.g. on a full disk.
+function committed(t: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    t.oncomplete = () => resolve()
+    t.onabort = () => reject(t.error)
+  })
+}
+
 export async function createIndexedDBAdapter(): Promise<StorageAdapter> {
   const db = await openDB()
 
@@ -89,24 +98,26 @@ export async function createIndexedDBAdapter(): Promise<StorageAdapter> {
     },
 
     async saveNote(note: Note) {
-      await idbRequest(db.transaction('notes', 'readwrite').objectStore('notes').put(note))
+      const t = db.transaction('notes', 'readwrite')
+      t.objectStore('notes').put(note)
+      await committed(t)
     },
 
     async deleteNote(id: string) {
-      await idbRequest(db.transaction('notes', 'readwrite').objectStore('notes').delete(id))
+      const t = db.transaction('notes', 'readwrite')
+      t.objectStore('notes').delete(id)
+      await committed(t)
     },
 
     async saveFolder(folder: Folder) {
-      await idbRequest(db.transaction('folders', 'readwrite').objectStore('folders').put(folder))
+      const t = db.transaction('folders', 'readwrite')
+      t.objectStore('folders').put(folder)
+      await committed(t)
     },
 
     async deleteFolder(id: string) {
       // One transaction, so a failure part way deletes nothing
       const t = db.transaction(['notes', 'folders'], 'readwrite')
-      const done = new Promise<void>((resolve, reject) => {
-        t.oncomplete = () => resolve()
-        t.onabort = () => reject(t.error)
-      })
       const notes = t.objectStore('notes')
       const folders = t.objectStore('folders')
       folders.getAll().onsuccess = (e) => {
@@ -117,7 +128,7 @@ export async function createIndexedDBAdapter(): Promise<StorageAdapter> {
           }
         }
       }
-      await done
+      await committed(t)
     },
 
     async countHiddenFiles() {

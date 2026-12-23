@@ -145,7 +145,7 @@ Notes can come from other people, and Mermaid renders what is in them. Versions 
 
 **Verify:** `npm audit --omit=dev` lists only `seroval` and the `katex` advisory (`mermaid` may be listed for it). In the release build, a flowchart, sequence, class, state and Gantt diagram look as before, one with a syntax error shows its source, and the console has no CSP errors.
 
-#### Phase 6c - Tests for the IndexedDB adapter
+#### Phase 6c - Tests for the IndexedDB adapter (completed)
 
 1. Add `fake-indexeddb` as a dev dependency.
 2. Move what both adapters promise into one suite that takes a function creating an adapter, and run it for both: a note and a nested folder survive a reload, renaming keeps the content, deleting removes only that note, deleting a folder removes everything in it, and a delete that fails removes nothing. Compare by folder path and title, because the desktop adapter gives new ids on each load. Frontmatter, outside changes and names taken on disk stay in the desktop tests.

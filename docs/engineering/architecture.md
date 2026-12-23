@@ -123,6 +123,8 @@ The open tabs are a list of note ids in `Workspace` (`src/App.tsx`).
 | Browser | IndexedDB | Browser internal store |
 | Desktop (Tauri) | Filesystem | `<vault>/<folder/path>/<title>.md` |
 
+Both adapters run the same tests of what they promise, in `src/lib/__tests__/storageContract.ts`. Behavior that only one of them has is tested in its own file.
+
 On desktop the vault folder is the database. A note's title is its file name, a folder is a directory, and `updatedAt` is the file's modified time. Note and folder ids are assigned when the vault is scanned at load and are never written to disk. `src/lib/storage-tauri.ts` keeps each note's title and folder as they are on disk, and works out file paths from those.
 
 Lichra writes no metadata into notes, and only one file of its own to the vault, a cache (see *Renames made outside Lichra* below). Frontmatter already in a file is kept exactly and left out of `Note.content`, so the editor doesn't show it. Line endings are kept too: content uses `\n` in memory and goes back to the file's own style on save.

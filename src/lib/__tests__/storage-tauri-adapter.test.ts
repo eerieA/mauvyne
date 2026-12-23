@@ -131,6 +131,7 @@ import { createTauriAdapter } from '../storage-tauri'
 import { createNotesStore } from '../notes'
 import vaultPathRs from '../../../src-tauri/src/vault_path.rs?raw'
 import type { Folder, Note } from '../storage'
+import { storageContract } from './storageContract'
 
 function folder(id: string, name: string): Folder {
   return { id, name, parentId: null }
@@ -190,19 +191,16 @@ describe('in-memory filesystem', () => {
   })
 })
 
-describe('Tauri adapter file operations', () => {
-  it('loads a saved note back into its folder after a restart', async () => {
+storageContract('Tauri', {
+  open: async () => {
     const adapter = createTauriAdapter('/vault')
-    await adapter.saveFolder(folder('f', 'Work'))
-    await adapter.saveNote(note('n', 'Plan', 'f', 'body'))
+    await adapter.loadAll()
+    return adapter
+  },
+  failDeletes: () => { vi.spyOn(core, 'invoke').mockRejectedValue('no Recycle Bin on this drive') },
+})
 
-    const { notes, folders } = await createTauriAdapter('/vault').loadAll()
-
-    expect(folders.map((f) => f.name)).toEqual(['Work'])
-    expect(notes).toHaveLength(1)
-    expect(notes[0]).toMatchObject({ title: 'Plan', content: 'body', folderId: folders[0].id })
-  })
-
+describe('Tauri adapter file operations', () => {
   it('loads a file written by another tool under its file name', async () => {
     await fs.writeTextFile('/vault/External.md', 'plain text')
 
