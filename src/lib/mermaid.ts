@@ -1,6 +1,7 @@
 import mermaid from 'mermaid'
 
-mermaid.initialize({ startOnLoad: false, theme: 'dark' })
+// Else a diagram with a syntax error leaves an error picture at the end of the page, for good
+mermaid.initialize({ startOnLoad: false, theme: 'dark', suppressErrorRendering: true })
 
 let counter = 0
 
