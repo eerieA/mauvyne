@@ -61,6 +61,15 @@ Its owner archived the repository and plans no more fixes, security fixes includ
 
 ---
 
+### `npm audit` lists `katex` and `seroval`
+**File:** `package-lock.json`
+
+Neither is worth a forced update. Mermaid needs `katex`, its advisory only matters combined with another flaw, and no fixed version is in the range Mermaid 11 accepts. `seroval` is used only by Solid's server rendering, which isn't in the build.
+
+**Planned fix:** check again when Mermaid is next updated.
+
+---
+
 ### Quitting without a window close can lose the last edit
 **File:** `src/App.tsx`
 
