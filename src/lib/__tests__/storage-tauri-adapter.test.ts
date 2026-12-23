@@ -116,6 +116,7 @@ vi.mock('@tauri-apps/api/core', () => core)
 
 import { createTauriAdapter } from '../storage-tauri'
 import { createNotesStore } from '../notes'
+import vaultPathRs from '../../../src-tauri/src/vault_path.rs?raw'
 import type { Folder, Note } from '../storage'
 
 function folder(id: string, name: string): Folder {
@@ -756,6 +757,13 @@ describe('renames made outside Lichra', () => {
       await fs.writeTextFile(path, content)
     }
   }
+
+  it('keeps the cache in the folder the Rust side allows', async () => {
+    const allowed = /const CACHE_FOLDER: &str = "(.+)";/.exec(vaultPathRs)?.[1]
+    await files({ '/vault/Plan.md': 'plan' })
+    await open()
+    expect([...fs.files.keys()].filter((p) => p !== '/vault/Plan.md')).toEqual([`/vault/${allowed}/renames.json`])
+  })
 
   describe('while Lichra was closed', () => {
     it('asks, and updates the links on accept, for a renamed and moved note', async () => {

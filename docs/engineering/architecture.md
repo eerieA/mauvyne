@@ -145,6 +145,12 @@ The app identifier `dev.lichra.app` is set in `src-tauri/tauri.conf.json`. The r
 
 The webview can reach only the vault, and the saved path decides what the next launch allows. So only Rust reads and writes this file and opens the folder picker, and it refuses to save a folder the webview can't already reach. If the file can't be read, Lichra says so instead of treating it as a first launch, and picking a vault replaces it.
 
+**Decision:** Rust reads and writes the preferences file itself, without Tauri's store plugin.
+
+- **Alternatives:** used from the webview, the plugin lets any script there change the saved vault, and write JSON files anywhere because it accepts absolute paths. Used from Rust only, it still hides a failed read and then overwrites the unreadable file on exit.
+- **Consequences:** Lichra maintains a little file code, and has no autosave or change events for preferences.
+- **Revisit when** there are more settings to save, such as the layout or a theme. The vault path stays in Rust either way.
+
 **Change vault**, at the bottom of the sidebar, picks another folder. `changeVault` in `src/App.tsx` blocks editing, saves everything in the current vault, loads the new one, and only then switches and saves the choice. If a save or the load fails, the current vault stays open. Saving comes first because one vault can contain the other, and a scan made before the save would hold old text. The new vault gets a new store and `Workspace`, so open tabs and cached editor states go with the old one.
 
 The screen shown when a vault can't be opened offers the same picker. A folder picked in the dialog stays accessible to the webview until Lichra closes, even after changing to another vault.
