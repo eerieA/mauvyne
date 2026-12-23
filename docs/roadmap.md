@@ -1,6 +1,6 @@
 # Lichra: Roadmap
 
-Ideas for later versions, none of them built. The version being worked on has its steps and status in [PLAN.md](../PLAN.md), and [architecture.md](engineering/architecture.md) describes how Lichra works now. When a version ships, move any design worth keeping to `architecture.md` and remove its section here.
+Ideas for later versions, none of them built. The version being worked on has its steps and status in [implementation-plan.md](engineering/implementation-plan.md), and [architecture.md](engineering/architecture.md) describes how Lichra works now. When a version ships, move any design worth keeping to `architecture.md` and remove its section here.
 
 ## v3: Search & Discovery
 
