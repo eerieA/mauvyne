@@ -349,6 +349,41 @@ body {
   padding: 0.25rem 0;
 }
 
+.search-result {
+  display: block;
+  padding: 0.3rem 0.5rem;
+}
+
+.search-result-heading {
+  display: flex;
+  align-items: center;
+}
+
+.search-snippet {
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+  color: #888;
+  margin-top: 0.15rem;
+}
+
+.search-total {
+  font-size: 0.72rem;
+  color: #777;
+  margin-top: 0.15rem;
+}
+
+.search-result mark {
+  background: #5a4a1a;
+  color: #f0e0b0;
+  border-radius: 2px;
+}
+
+.search-more {
+  padding: 0.4rem 0.6rem;
+  font-size: 0.75rem;
+  color: #888;
+}
+
 /* ── Context menu ── */
 
 .context-menu-backdrop {

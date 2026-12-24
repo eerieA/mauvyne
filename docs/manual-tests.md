@@ -204,3 +204,12 @@ Desktop app, with a scratch vault. Have a note `Hub` that links to `[[Plan]]`, `
 - Draw a Mermaid flowchart with `click A "https://example.com"` and click that box. Verify the browser opens it.
 - With `npm run tauri dev`, run `location.href = 'https://example.com'` in the dev tools console. Verify Lichra stays.
 - With `npm run dev` in a browser, click the first link. Verify it opens in a new tab.
+
+## 22. Search
+
+- Search for a word that is in one note's title and in another note's text. Verify the title match comes first, each result shows its folder, and the word is highlighted in the title and in the line of text below it.
+- Search for a word that is only far down a long note, in different case. Verify the text around it shows, with `…` where it was cut, and that the highlighted word is visible.
+- Search for a word that is in one note three times, far apart. Verify its result shows the first two places and then `All 3 matches`. Delete one of the three in the editor, and verify that line goes away.
+- Write `<img src=x onerror=alert(1)>` in a note and search for `onerror`. Verify the result shows it as text and nothing pops up.
+- Double-click a result that matches only in its text. Verify the search clears and the folder tree shows the note.
+- In the release build, with a vault of 2,000 notes, search for `e`. Verify results show without a noticeable delay, with a line below them saying how many more notes match. Leave the search open and type in a note. Verify typing doesn't lag.

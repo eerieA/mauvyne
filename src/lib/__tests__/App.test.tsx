@@ -211,6 +211,78 @@ describe('changing the vault', () => {
   })
 })
 
+describe('searching', () => {
+  const results = () => [...document.querySelectorAll<HTMLElement>('.search-result')]
+
+  function search(query: string) {
+    const box = document.querySelector<HTMLInputElement>('.sidebar-search input')!
+    box.value = query
+    box.dispatchEvent(new InputEvent('input', { bubbles: true }))
+  }
+
+  it('shows markup in a note as text, with the match highlighted', async () => {
+    tauri.content = 'see <img src=x onerror=alert(1)> here'
+    await start()
+    search('onerror')
+
+    expect(results()).toHaveLength(1)
+    expect(results()[0].textContent).toContain('see <img src=x onerror=alert(1)> here')
+    expect(results()[0].querySelector('img')).toBeNull()
+    expect([...results()[0].querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['onerror'])
+  })
+
+  it('highlights the match in the title and in the text', async () => {
+    tauri.content = 'a note'
+    await start()
+    search('NOTE')
+    expect([...results()[0].querySelectorAll('mark')].map((m) => m.textContent)).toEqual(['Note', 'note'])
+  })
+
+  it("keeps a result's row when the text of its note is edited", async () => {
+    tauri.content = 'one word'
+    await start()
+    search('word')
+    const [row] = results()
+
+    type('another word entirely')
+    expect(results()).toEqual([row])
+    expect(results()[0]).toBe(row)
+    expect(row.textContent).toContain('another word entirely')
+
+    type('nothing')
+    expect(results()).toEqual([])
+    await vi.waitFor(() => expect(tauri.log).toEqual(['save /old: nothing']))  // so it can't land in the next test
+  })
+
+  it('shows two places in a note, and the total only when there are more', async () => {
+    const far = ' filler'.repeat(40)
+    tauri.content = `one word${far} two word${far} three word`
+    await start()
+    search('word')
+    expect(results()).toHaveLength(1)
+    expect(results()[0].querySelectorAll('.search-snippet')).toHaveLength(2)
+    expect(results()[0].querySelector('.search-total')?.textContent).toBe('All 3 matches')
+
+    type(`one word${far} two word`)
+    expect(results()[0].querySelectorAll('.search-snippet')).toHaveLength(2)
+    expect(results()[0].querySelector('.search-total')).toBeNull()
+    await vi.waitFor(() => expect(tauri.log).toHaveLength(1))
+  })
+
+  it('shows 100 results and says how many more there are', async () => {
+    await start()
+    const addedNotes = Array.from({ length: 102 }, (_, i) => ({ id: `n${i}`, title: `Many ${i}`, content: '', folderId: null, updatedAt: 1 }))
+    tauri.watching.get('/old')!({ changedNotes: [], addedNotes, addedFolders: [], removedNotes: [], removedFolders: [], movedNotes: [] })
+
+    search('many')
+    expect(results()).toHaveLength(100)
+    expect(document.querySelector('.search-more')?.textContent).toBe('2 more notes match')
+    search('many 10')
+    expect(results()).toHaveLength(3)
+    expect(document.querySelector('.search-more')).toBeNull()
+  })
+})
+
 describe('files that cannot be read', () => {
   const notice = () => document.querySelector('.unreadable')
 

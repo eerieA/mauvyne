@@ -1,6 +1,7 @@
-import { Component, createEffect, createMemo, createSignal, For, onMount, Show } from 'solid-js'
+import { Component, createEffect, createMemo, createSignal, For, Index, onMount, Show } from 'solid-js'
 import type { NotesStore } from '../lib/notes'
 import { folderChain } from '../lib/folderPaths'
+import { searchNotes, textMatches, type Range } from '../lib/search'
 import FolderTree from './FolderTree'
 
 interface Props {
@@ -10,6 +11,8 @@ interface Props {
   onChangeVault: () => void
 }
 
+const MAX_RESULTS = 100
+
 function vaultName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).pop() ?? path
 }
@@ -17,6 +20,21 @@ function vaultName(path: string): string {
 function getAncestorIds(folderId: string | null, store: NotesStore): string[] {
   return folderChain(folderId, store.getFolderById).map((f) => f.id)
 }
+
+// Text pieces, never HTML: the text of a note isn't trusted.
+const Highlighted: Component<{ text: string; matches: Range[] }> = (props) => (
+  <>
+    <For each={props.matches}>
+      {(match, i) => (
+        <>
+          {props.text.slice(props.matches[i() - 1]?.end ?? 0, match.start)}
+          <mark>{props.text.slice(match.start, match.end)}</mark>
+        </>
+      )}
+    </For>
+    {props.text.slice(props.matches.at(-1)?.end ?? 0)}
+  </>
+)
 
 const Sidebar: Component<Props> = (props) => {
   const { onOpenTab } = props
@@ -36,11 +54,13 @@ const Sidebar: Component<Props> = (props) => {
 
   const isSearching = () => query().trim().length > 0
 
-  const searchResults = () => {
-    const q = query().toLowerCase().trim()
-    if (!q) return []
-    return props.store.notes.filter((n) => n.title.toLowerCase().includes(q))
-  }
+  const searchResults = createMemo(() => searchNotes(props.store.notes, props.store.folders, query()))
+  const shownResults = createMemo(() => new Map(searchResults().slice(0, MAX_RESULTS).map(({ note, titleMatch }) => {
+    const { total, snippets } = textMatches(note.content, query())
+    const highlighted = snippets.reduce((sum, s) => sum + s.matches.length, 0)
+    return [note, { titleMatches: titleMatch ? [titleMatch] : [], snippets, total, allShown: highlighted === total }]
+  })))
+  const hiddenResultCount = () => searchResults().length - shownResults().size
 
   function folderBadge(folderId: string | null): string {
     const parts = folderChain(folderId, props.store.getFolderById).map((f) => f.name)
@@ -128,10 +148,12 @@ const Sidebar: Component<Props> = (props) => {
 
       <Show when={isSearching()}>
         <div class="search-results">
-          <For each={searchResults()}>
-            {(note) => (
-              <div
-                class={`note-item${props.store.currentId() === note.id ? ' active' : ''}`}
+          {/* Over the notes, because each search makes new results and <For> would replace every row */}
+          <For each={[...shownResults().keys()]}>
+            {(note) => {
+              const result = () => shownResults().get(note)
+              return <div
+                class={`note-item search-result${props.store.currentId() === note.id ? ' active' : ''}`}
                 onClick={() => props.store.setCurrentId(note.id)}
                 onDblClick={() => {
                   setQuery('')
@@ -139,11 +161,30 @@ const Sidebar: Component<Props> = (props) => {
                 }}
                 title="Double-click to reveal in folder tree"
               >
-                <span class="note-title">{note.title}</span>
-                <span class="note-folder-badge">{folderBadge(note.folderId)}</span>
+                <div class="search-result-heading">
+                  <span class="note-title">
+                    <Highlighted text={note.title} matches={result()?.titleMatches ?? []} />
+                  </span>
+                  <span class="note-folder-badge">{folderBadge(note.folderId)}</span>
+                </div>
+                <Index each={result()?.snippets}>
+                  {(snippet) => (
+                    <div class="search-snippet">
+                      <Highlighted text={snippet().text} matches={snippet().matches} />
+                    </div>
+                  )}
+                </Index>
+                <Show when={result()?.allShown === false}>
+                  <div class="search-total">All {result()?.total} matches</div>
+                </Show>
               </div>
-            )}
+            }}
           </For>
+          <Show when={hiddenResultCount() > 0}>
+            <div class="search-more">
+              {hiddenResultCount()} more {hiddenResultCount() === 1 ? 'note matches' : 'notes match'}
+            </div>
+          </Show>
         </div>
       </Show>
 

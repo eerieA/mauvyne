@@ -34,6 +34,8 @@ A Blender-style free-form layout: the workspace is divided into *areas* that can
 
 **Same note in two areas**: both areas edit one document: each `EditorView` has its own `EditorState` (own cursor, selection, and scroll), and document changes are mirrored between them via transactions tagged with a sync annotation (CodeMirror's split-view pattern). Undo history lives in one of them. This replaces the earlier "intra-pane split view": splitting an editor area and showing the same note in both halves gives the same result.
 
+**Search results**: an area type that lists every match in the titles and text of a folder's notes, or of all notes, grouped by note. Clicking a match shows it in an editor area, and the list stays open, so an author can go through every mention of a character. The sidebar search shows only the first matches of each note, because it has little room. An area is preferred over a modal, which would cover the text. Reuse the matching in `src/lib/search.ts`.
+
 **Document stack**: an area type that surfaces frequently visited notes for the current working period. Notes can be manually pinned; the list also auto-populates from recent visit history. Each entry shows which areas the note is currently open in. New data structure: a persisted ordered list of note references, stored alongside the existing prefs.
 
 **Focus mode**: a keyboard shortcut temporarily maximizes the active area to fill the window (like Blender's Ctrl+Space); a second press restores the tree. Implemented as a flag on the layout root; the tree itself is unchanged, so open tabs and editor state are preserved.
