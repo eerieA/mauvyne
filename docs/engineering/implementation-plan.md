@@ -40,13 +40,18 @@ Out of scope until missed: fuzzy matching, regular expressions, searching frontm
 
 ### Phase 3 - Search in one folder
 
-1. When a folder is selected in the tree, the search box offers two scopes: all notes (the default) and that folder with its subfolders. The folder's name is shown, because the tree is hidden during a search.
-2. Use `folderIdsWithin` in `src/lib/folderPaths.ts` to find the folders. If the selected folder is deleted, the search goes back to all notes.
-3. The search also goes back to all notes when it is cleared or the selected folder changes. `+ Folder` selects the folder it creates, so a folder search would otherwise jump to that empty folder.
+**Decision:** the folder to search is chosen from its context menu, not taken from the folder selected in the tree. The first version offered two buttons, all notes and the selected folder, whenever a folder was selected. That tied the search to a selection made for another reason and hard to see. A second input for the folder's name was also considered, but it would always take up space, and names can repeat at different depths, so it would need paths or autocomplete.
 
-**Files changed:** `src/sidebar/Sidebar.tsx`, `src/styles.css`.
+1. Folder tree: clicking a folder's arrow only expands or collapses it, and clicking the rest of its row only selects it. Selecting then never moves the tree, and a double-click to rename no longer toggles the folder twice. Make the arrow's click area larger than the arrow, which is 10px wide.
+2. Give the selected folder a highlight that is easy to tell from the hover color and from the blue of the open note. The selection only decides where `+ Note` and `+ Folder` create things.
+3. Add `Search in folder` to a folder's context menu. It limits the search to that folder and its subfolders, and focuses the search box. Without it, a search covers all notes.
+4. While the search is limited, a label such as `in Work ×` shows below the search box, even before anything is typed, so it isn't mistaken for a search of all notes. A long name is cut with `…`, and hovering shows the folder's path.
+5. The search goes back to all notes when `×` is clicked, the folder is deleted, or a result is double-clicked to reveal it in the tree. Clearing the text keeps the folder, because the user chose it and may be about to type another word. Selecting or creating a folder doesn't affect the search.
+6. Remove the two buttons and the effect that resets their choice. Keep the filtering with `folderIdsWithin` from `src/lib/folderPaths.ts`.
 
-**Verify:** tests that the folder scope finds notes in it and its subfolders but not elsewhere, and that deleting the folder, clearing the search and creating a folder during a search each go back to all notes. The choice isn't offered with no folder selected.
+**Files changed:** `src/sidebar/FolderTree.tsx`, `src/sidebar/Sidebar.tsx`, `src/styles.css`.
+
+**Verify:** tests that the arrow toggles a folder without selecting it, and the row selects it without toggling it; that `Search in folder` finds notes in the folder and its subfolders but not elsewhere; that `×`, deleting the folder and double-clicking a result each go back to all notes; and that clearing the text, selecting another folder and creating one each keep the search in its folder. By hand: the arrow is easy to click, the selected folder is easy to see beside a hovered folder and the open note, and a long folder name fits in the label.
 
 ### Phase 4 - Find within a note
 

@@ -318,13 +318,10 @@ describe('searching', () => {
   describe('in one folder', () => {
     const noChanges: OutsideChanges = { changedNotes: [], addedNotes: [], addedFolders: [], removedNotes: [], removedFolders: [], movedNotes: [] }
     const titles = () => results().map((r) => r.querySelector('.note-title')!.textContent)
-    const scopes = () => [...document.querySelectorAll('.search-scope button')].map((b) => b.textContent)
-    const pressed = () => document.querySelector('.search-scope [aria-pressed="true"]')?.textContent
+    const scope = () => document.querySelector('.search-scope-name')?.textContent
+    const row = (name: string) => [...document.querySelectorAll<HTMLElement>('.folder-label')].find((l) => l.textContent!.includes(name))!
     const everywhere = ['In Home', 'In root', 'In Sub', 'In Work']
-
-    function selectFolder(name: string) {
-      [...document.querySelectorAll<HTMLElement>('.folder-label')].find((l) => l.textContent!.includes(name))!.click()
-    }
+    const inWork = ['In Sub', 'In Work']
 
     // Work, with Sub inside it, and Home, each with a note, and one more note in the root
     async function startWithFolders() {
@@ -339,62 +336,84 @@ describe('searching', () => {
 
     async function searchInWork() {
       await startWithFolders()
-      selectFolder('Work')
+      row('Work').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+      button('Search in folder')!.click()
       search('word')
-      button('Work')!.click()
-      expect(titles()).toEqual(['In Sub', 'In Work'])
+      expect(titles()).toEqual(inWork)
     }
 
-    it('is offered only with a folder selected, and all notes is the default', async () => {
+    it('expands a folder by its arrow and selects it by its row, each without the other', async () => {
       await startWithFolders()
-      search('word')
-      expect(scopes()).toEqual([])
-      expect(titles()).toEqual(everywhere)
+      const arrow = row('Work').querySelector<HTMLElement>('.folder-caret')!
+      const selected = () => row('Work').classList.contains('selected')
+      expect([arrow.textContent, selected()]).toEqual(['▸', false])
 
-      search('')
-      selectFolder('Work')
-      expect(scopes()).toEqual([])
+      arrow.click()
+      expect([arrow.textContent, selected()]).toEqual(['▾', false])
+      row('Work').click()
+      expect([arrow.textContent, selected()]).toEqual(['▾', true])
+    })
+
+    it('searches all notes while a folder is only selected', async () => {
+      await startWithFolders()
+      row('Work').click()
       search('word')
-      expect(scopes()).toEqual(['All notes', 'Work'])
-      expect(pressed()).toBe('All notes')
+      expect(scope()).toBeUndefined()
       expect(titles()).toEqual(everywhere)
     })
 
-    it('finds notes in the folder and its subfolders until all notes is chosen', async () => {
-      await searchInWork()
-      search('word h')  // typing on keeps the folder
-      expect(pressed()).toBe('Work')
-      expect(titles()).toEqual(['In Sub', 'In Work'])
+    it('shows the folder and focuses the search box before anything is typed', async () => {
+      await startWithFolders()
+      row('Work').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+      button('Search in folder')!.click()
+      expect(scope()).toBe('in Work')
+      expect(document.activeElement).toBe(document.querySelector('.sidebar-search input'))
+      expect(button('Search in folder')).toBeUndefined()
+    })
 
-      button('All notes')!.click()
+    it('goes back to all notes by the button on the label', async () => {
+      await searchInWork()
+      button('×')!.click()
+      expect(scope()).toBeUndefined()
       expect(titles()).toEqual(everywhere)
     })
 
     it('goes back to all notes when the folder is deleted', async () => {
       await searchInWork()
       tauri.watching.get('/old')!({ ...noChanges, removedNotes: [{ id: 'In Work', known: 'word here' }, { id: 'In Sub', known: 'word here' }], removedFolders: ['sub', 'work'] })
-      expect(scopes()).toEqual([])
+      expect(scope()).toBeUndefined()
       expect(titles()).toEqual(['In Home', 'In root'])
     })
 
-    it('goes back to all notes when the search is cleared', async () => {
+    it('goes back to all notes when a result is revealed in the tree', async () => {
       await searchInWork()
-      search('')
+      results()[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))
+      expect(scope()).toBeUndefined()
       search('word')
-      expect(pressed()).toBe('All notes')
       expect(titles()).toEqual(everywhere)
     })
 
-    it('goes back to all notes when a folder is created', async () => {
+    it('stays in the folder when the text is cleared and another folder is selected', async () => {
+      await searchInWork()
+      search('')
+      expect(scope()).toBe('in Work')
+      row('Home').click()
+      search('word')
+      expect(scope()).toBe('in Work')
+      expect(titles()).toEqual(inWork)
+    })
+
+    it('stays in the folder when another is created', async () => {
       await searchInWork()
       button('+ Folder')!.click()
       const box = document.querySelector<HTMLInputElement>('.new-folder-input input')!
       box.value = 'New'
       box.dispatchEvent(new InputEvent('input', { bubbles: true }))
       box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
-      expect(scopes()).toEqual(['All notes', 'New'])
-      expect(pressed()).toBe('All notes')
-      expect(titles()).toEqual(everywhere)
+      expect(scope()).toBe('in Work')
+      expect(titles()).toEqual(inWork)
+      search('')
+      expect(row('New').classList.contains('selected')).toBe(true)
     })
   })
 })

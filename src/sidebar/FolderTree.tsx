@@ -7,6 +7,7 @@ interface Props {
   onSelectFolder: (id: string | null) => void
   openFolderIds: () => Set<string>
   onToggleFolder: (id: string | null) => void
+  onSearchFolder: (id: string) => void
   onNavigateNote: (id: string) => void
   onOpenTab: (id: string) => void
   noteRefs: Map<string, HTMLElement>
@@ -24,6 +25,7 @@ const FolderTree: Component<Props> = (props) => {
         onSelectFolder={props.onSelectFolder}
         openFolderIds={props.openFolderIds}
         onToggleFolder={props.onToggleFolder}
+        onSearchFolder={props.onSearchFolder}
         onNavigateNote={props.onNavigateNote}
         onOpenTab={props.onOpenTab}
         noteRefs={props.noteRefs}
@@ -41,6 +43,7 @@ interface NodeProps {
   onSelectFolder: (id: string | null) => void
   openFolderIds: () => Set<string>
   onToggleFolder: (id: string | null) => void
+  onSearchFolder: (id: string) => void
   onNavigateNote: (id: string) => void
   onOpenTab: (id: string) => void
   noteRefs: Map<string, HTMLElement>
@@ -120,14 +123,20 @@ const FolderNode: Component<NodeProps> = (props) => {
     <div class="folder-node" style={{ '--depth': props.depth }}>
       <div
         class={`folder-label${isSelected() ? ' selected' : ''}`}
-        onClick={() => {
-          props.onSelectFolder(props.folderId)
-          props.onToggleFolder(props.folderId)
-        }}
+        onClick={() => props.onSelectFolder(props.folderId)}
         onDblClick={props.folderId !== null ? startRename : undefined}
         onContextMenu={props.folderId !== null ? openContextMenu : undefined}
       >
-        <span class="folder-caret">{isOpen() ? '▾' : '▸'}</span>
+        <span
+          class="folder-caret"
+          onClick={(e) => {
+            e.stopPropagation()  // the row selects the folder
+            props.onToggleFolder(props.folderId)
+          }}
+          onDblClick={(e) => e.stopPropagation()}  // two quick toggles, not a rename
+        >
+          {isOpen() ? '▾' : '▸'}
+        </span>
         <Show when={editing()} fallback={<span class="folder-name">{props.label}</span>}>
           <div style={{ display: 'flex', 'flex-direction': 'column', flex: '1', 'min-width': '0' }}>
             <input
@@ -160,6 +169,7 @@ const FolderNode: Component<NodeProps> = (props) => {
               onKeyDown={(e) => { if (e.key === 'Escape') closeContextMenu() }}
             >
               <button class="context-menu-item" onClick={() => { closeContextMenu(); startRename() }}>Rename</button>
+              <button class="context-menu-item" onClick={() => { closeContextMenu(); props.onSearchFolder(props.folderId!) }}>Search in folder</button>
               <div class="context-menu-separator" />
               <button
                 class={`context-menu-item${deletePending() ? ' danger' : ''}`}
@@ -195,6 +205,7 @@ const FolderNode: Component<NodeProps> = (props) => {
               onSelectFolder={props.onSelectFolder}
               openFolderIds={props.openFolderIds}
               onToggleFolder={props.onToggleFolder}
+              onSearchFolder={props.onSearchFolder}
               onNavigateNote={props.onNavigateNote}
               onOpenTab={props.onOpenTab}
               noteRefs={props.noteRefs}

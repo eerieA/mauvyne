@@ -1,4 +1,4 @@
-import { Component, createEffect, createMemo, createSignal, For, Index, on, onMount, Show } from 'solid-js'
+import { Component, createEffect, createMemo, createSignal, For, Index, onMount, Show } from 'solid-js'
 import type { NotesStore } from '../lib/notes'
 import { folderChain, folderIdsWithin } from '../lib/folderPaths'
 import { searchNotes, textMatches, type Range } from '../lib/search'
@@ -52,20 +52,19 @@ const Sidebar: Component<Props> = (props) => {
 
   const noteRefs = new Map<string, HTMLElement>()
   let treeScrollRef!: HTMLDivElement
+  let searchBox!: HTMLInputElement
 
-  // A memo, so the scope resets when a search starts or is cleared, not on every keystroke
-  const isSearching = createMemo(() => query().trim().length > 0)
+  const isSearching = () => query().trim().length > 0
 
-  const [searchInFolder, setSearchInFolder] = createSignal(false)
-  createEffect(on([selectedFolderId, isSearching], () => setSearchInFolder(false)))
-
-  const selectedFolder = () => {
-    const id = selectedFolderId()
+  // The folder the search is limited to. Undefined for all notes, and once the folder is deleted.
+  const [searchFolderId, setSearchFolderId] = createSignal<string | null>(null)
+  const searchFolder = () => {
+    const id = searchFolderId()
     return id === null ? undefined : props.store.getFolderById(id)
   }
 
   const notesInScope = createMemo(() => {
-    const folder = searchInFolder() ? selectedFolder() : undefined
+    const folder = searchFolder()
     if (!folder) return props.store.notes
     const folderIds = folderIdsWithin(folder.id, props.store.folders)
     return props.store.notes.filter((n) => n.folderId !== null && folderIds.has(n.folderId))
@@ -81,6 +80,11 @@ const Sidebar: Component<Props> = (props) => {
   function folderBadge(folderId: string | null): string {
     const parts = folderChain(folderId, props.store.getFolderById).map((f) => f.name)
     return '/' + parts.join('/')
+  }
+
+  function searchInFolder(folderId: string) {
+    setSearchFolderId(folderId)
+    searchBox.focus()
   }
 
   // At the match, if there is one in the text
@@ -161,22 +165,17 @@ const Sidebar: Component<Props> = (props) => {
     <div class="sidebar">
       <div class="sidebar-search">
         <input
+          ref={searchBox}
           type="text"
           placeholder="Search notes..."
           value={query()}
           onInput={(e) => setQuery(e.currentTarget.value)}
         />
-        <Show when={isSearching() && selectedFolder()}>
+        <Show when={searchFolder()}>
           {(folder) => (
-            <div class="search-scope" role="group" aria-label="Search in">
-              <button aria-pressed={!searchInFolder()} onClick={() => setSearchInFolder(false)}>All notes</button>
-              <button
-                aria-pressed={searchInFolder()}
-                onClick={() => setSearchInFolder(true)}
-                title={`Search in ${folderBadge(folder().id)} and its subfolders`}
-              >
-                {folder().name}
-              </button>
+            <div class="search-scope">
+              <span class="search-scope-name" title={folderBadge(folder().id)}>in {folder().name}</span>
+              <button onClick={() => setSearchFolderId(null)} title="Search all notes" aria-label="Search all notes">×</button>
             </div>
           )}
         </Show>
@@ -193,6 +192,7 @@ const Sidebar: Component<Props> = (props) => {
                 onClick={() => openResult(note.id, result()?.snippets[0]?.position)}
                 onDblClick={() => {
                   setQuery('')
+                  setSearchFolderId(null)
                   navigateToNote(note.id)
                 }}
                 title="Click to open, double-click to reveal in folder tree"
@@ -201,7 +201,7 @@ const Sidebar: Component<Props> = (props) => {
                   <span class="note-title">
                     <Highlighted text={note.title} matches={result()?.titleMatches ?? []} />
                   </span>
-                  <span class="note-folder-badge">{folderBadge(note.folderId)}</span>
+                  <span class="note-folder-badge" title={folderBadge(note.folderId)}>{folderBadge(note.folderId)}</span>
                 </div>
                 <Index each={result()?.snippets}>
                   {(snippet) => (
@@ -239,6 +239,7 @@ const Sidebar: Component<Props> = (props) => {
             onSelectFolder={setSelectedFolderId}
             openFolderIds={openFolderIds}
             onToggleFolder={handleToggleFolder}
+            onSearchFolder={searchInFolder}
             onNavigateNote={navigateToNote}
             onOpenTab={onOpenTab}
             noteRefs={noteRefs}

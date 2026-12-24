@@ -9,7 +9,7 @@ A fast, local-first Markdown workspace. Write and link notes with immediate visu
 - **Folder tree**: collapsible hierarchy in the sidebar
 - **Real `.md` files on disk** (desktop): notes stored as plain Markdown files, mirroring your folder structure as real subdirectories
 - **Mermaid diagrams**: fenced ` ```mermaid ` blocks render as SVG diagrams
-- **Search**: finds notes by title and text as you type in the sidebar, and shows where the text matches; click a match to go to it in the editor, or double-click a result to reveal it in the folder tree; with a folder selected, the search can be limited to it and its subfolders
+- **Search**: finds notes by title and text as you type in the sidebar, and shows where the text matches; click a match to go to it in the editor, or double-click a result to reveal it in the folder tree; to search only a folder and its subfolders, right-click it and choose **Search in folder**
 - **Auto-save**: debounced at 300ms after last keystroke; on desktop, closing the window saves first
 - **Outside edits** (desktop): changes made to the vault by other tools show up while Lichra is open; if a note also has unsaved changes in Lichra, it asks which version to keep
 - **Outside renames** (desktop): when a note is renamed or moved by another tool, even while Lichra is closed, it offers to update the links to it
