@@ -7,6 +7,7 @@ import FolderTree from './FolderTree'
 interface Props {
   store: NotesStore
   onOpenTab: (id: string) => void
+  onOpenAt: (id: string, range: Range) => void
   vaultPath: string | null  // null in browser mode, which has no vault
   onChangeVault: () => void
 }
@@ -65,6 +66,12 @@ const Sidebar: Component<Props> = (props) => {
   function folderBadge(folderId: string | null): string {
     const parts = folderChain(folderId, props.store.getFolderById).map((f) => f.name)
     return '/' + parts.join('/')
+  }
+
+  // At the match, if there is one in the text
+  function openResult(id: string, match: Range | undefined) {
+    if (match) props.onOpenAt(id, match)
+    else props.store.setCurrentId(id)
   }
 
   // Single entry point for all note navigation
@@ -154,12 +161,12 @@ const Sidebar: Component<Props> = (props) => {
               const result = () => shownResults().get(note)
               return <div
                 class={`note-item search-result${props.store.currentId() === note.id ? ' active' : ''}`}
-                onClick={() => props.store.setCurrentId(note.id)}
+                onClick={() => openResult(note.id, result()?.snippets[0]?.position)}
                 onDblClick={() => {
                   setQuery('')
                   navigateToNote(note.id)
                 }}
-                title="Double-click to reveal in folder tree"
+                title="Click to open, double-click to reveal in folder tree"
               >
                 <div class="search-result-heading">
                   <span class="note-title">
@@ -169,7 +176,14 @@ const Sidebar: Component<Props> = (props) => {
                 </div>
                 <Index each={result()?.snippets}>
                   {(snippet) => (
-                    <div class="search-snippet">
+                    <div
+                      class="search-snippet"
+                      onClick={(e) => {
+                        e.stopPropagation()  // the result itself opens at its first match
+                        openResult(note.id, snippet().position)
+                      }}
+                      title="Click to go to this match, double-click to reveal in folder tree"
+                    >
                       <Highlighted text={snippet().text} matches={snippet().matches} />
                     </div>
                   )}

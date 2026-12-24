@@ -366,6 +366,10 @@ body {
   margin-top: 0.15rem;
 }
 
+.search-snippet:hover {
+  color: #ccc;
+}
+
 .search-total {
   font-size: 0.72rem;
   color: #777;

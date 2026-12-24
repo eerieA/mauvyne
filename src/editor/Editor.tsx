@@ -1,4 +1,4 @@
-import { Component, createEffect, onCleanup, onMount } from 'solid-js'
+import { Component, createEffect, on, onCleanup, onMount } from 'solid-js'
 import { EditorView, keymap } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
@@ -8,10 +8,15 @@ import { oneDark } from '@codemirror/theme-one-dark'
 import { wikilinkAutocomplete } from './wikilinkCompletion'
 import { externalChange } from './externalChange'
 import type { Note } from '../lib/storage'
+import type { Range } from '../lib/search'
 import type { LinkIndex } from '../lib/wikilinks'
+
+// A place in a note to go to. Each new object is a new request, even for the same place.
+export interface EditorTarget { noteId: string; range: Range }
 
 interface Props {
   note: Note | undefined
+  target: EditorTarget | undefined
   onInput: (value: string) => void
   notes: Note[]
   links: LinkIndex
@@ -77,6 +82,19 @@ const Editor: Component<Props> = (props) => {
     view.setState(state)
     currentNoteId = note.id
   })
+
+  // After the effect above, so the target's note is already in the view. Only a new target
+  // runs this: opening the note again later keeps the cursor where the user left it.
+  createEffect(on(() => props.target, (target) => {
+    if (!target || target.noteId !== currentNoteId) return
+    const { start, end } = target.range
+    if (end > view.state.doc.length) return
+    view.dispatch({
+      selection: { anchor: start, head: end },
+      effects: EditorView.scrollIntoView(start, { y: 'center' }),
+    })
+    view.focus()
+  }))
 
   onCleanup(() => view?.destroy())
 

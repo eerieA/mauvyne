@@ -1,12 +1,13 @@
 import { createSignal, createEffect, createMemo, onCleanup, For, Show } from 'solid-js'
 import pinIcon from './assets/icons/pin.svg'
-import Editor from './editor/Editor'
+import Editor, { type EditorTarget } from './editor/Editor'
 import TabStrip from './editor/TabStrip'
 import Preview from './preview/Preview'
 import Sidebar from './sidebar/Sidebar'
 import { renderer } from './lib/markdown'
 import { createNotesStore, type LinkPrompt, type NotesStore } from './lib/notes'
 import { folderChain } from './lib/folderPaths'
+import type { Range } from './lib/search'
 import { linkIndex } from './lib/wikilinks'
 import { webAddress } from './lib/webLinks'
 import { createIndexedDBAdapter } from './lib/storage-indexeddb'
@@ -258,6 +259,7 @@ function Workspace(props: WorkspaceProps) {
   const { store } = props
   const [html, setHtml] = createSignal('')
   const [openTabIds, setOpenTabIds] = createSignal<string[]>([])
+  const [target, setTarget] = createSignal<EditorTarget>()
   let debounceTimer: ReturnType<typeof setTimeout> | undefined
 
   function openTab(id: string) {
@@ -273,6 +275,11 @@ function Workspace(props: WorkspaceProps) {
       const next = tabs[idx + 1] ?? tabs[idx - 1] ?? null
       store.setCurrentId(next)
     }
+  }
+
+  function openAt(noteId: string, range: Range) {
+    store.setCurrentId(noteId)
+    setTarget({ noteId, range })
   }
 
   const openTabs = () => openTabIds()
@@ -334,7 +341,7 @@ function Workspace(props: WorkspaceProps) {
 
   return (
     <div class="workspace" inert={props.blocked}>
-      <Sidebar store={store} onOpenTab={openTab} vaultPath={props.vaultPath} onChangeVault={props.onChangeVault} />
+      <Sidebar store={store} onOpenTab={openTab} onOpenAt={openAt} vaultPath={props.vaultPath} onChangeVault={props.onChangeVault} />
       <div class="editor-pane">
         <Show when={openTabs().length > 0}>
           <TabStrip
@@ -352,7 +359,7 @@ function Workspace(props: WorkspaceProps) {
             </button>
           </Show>
         </div>
-        <Editor note={store.currentNote()} onInput={handleInput} notes={store.notes as Note[]} links={links()} />
+        <Editor note={store.currentNote()} target={target()} onInput={handleInput} notes={store.notes as Note[]} links={links()} />
       </div>
       <Preview html={html()} onClick={handlePreviewClick} onAuxClick={handlePreviewMiddleClick} />
       <div class="notices">

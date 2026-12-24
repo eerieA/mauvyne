@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createEffect } from 'solid-js'
 import { render } from 'solid-js/web'
 import type { OutsideChanges } from '../storage'
 import type { VaultAdapter } from '../storage-tauri'
@@ -19,6 +20,8 @@ const tauri = vi.hoisted(() => ({
   content: '',
   watching: new Map<string, (changes: OutsideChanges) => Set<string>>(),
 }))
+// What the editor was asked to show, once for each request
+const targets = vi.hoisted(() => [] as unknown[])
 
 // Closes the window by itself unless the handler prevents it, as Tauri does
 vi.mock('@tauri-apps/api/window', () => {
@@ -76,9 +79,10 @@ vi.mock('../storage-tauri', () => ({
 vi.mock('../mermaid', () => ({ renderMermaidBlocks: async () => {} }))
 // A plain text box in place of CodeMirror, which needs layout that jsdom doesn't have
 vi.mock('../../editor/Editor', () => ({
-  default: (props: { note?: { content: string }; onInput: (text: string) => void }) => (
-    <textarea value={props.note?.content ?? ''} onInput={(e) => props.onInput(e.currentTarget.value)} />
-  ),
+  default: (props: { note?: { content: string }; target?: unknown; onInput: (text: string) => void }) => {
+    createEffect(() => { if (props.target) targets.push(props.target) })
+    return <textarea value={props.note?.content ?? ''} onInput={(e) => props.onInput(e.currentTarget.value)} />
+  },
 }))
 
 import App from '../../App'
@@ -111,6 +115,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   Object.assign(tauri, { saved: '/old', picked: '/new', readOnly: false, rememberFails: false, watchFails: false, openFails: false, content: '', skipped: undefined })
   tauri.watching.clear()
+  targets.length = 0
   tauri.unreadable.clear()
 })
 
@@ -205,7 +210,7 @@ describe('changing the vault', () => {
     const { createNotesStore } = await import('../notes')
     const { createTauriAdapter } = await import('../storage-tauri')
     const store = createNotesStore(createTauriAdapter('/old'))
-    dispose = render(() => <Sidebar store={store} onOpenTab={() => {}} vaultPath={null} onChangeVault={() => {}} />, document.body)
+    dispose = render(() => <Sidebar store={store} onOpenTab={() => {}} onOpenAt={() => {}} vaultPath={null} onChangeVault={() => {}} />, document.body)
     expect(button('+ Note')).toBeDefined()
     expect(button('Change vault')).toBeUndefined()
   })
@@ -267,6 +272,34 @@ describe('searching', () => {
     expect(results()[0].querySelectorAll('.search-snippet')).toHaveLength(2)
     expect(results()[0].querySelector('.search-total')).toBeNull()
     await vi.waitFor(() => expect(tauri.log).toHaveLength(1))
+  })
+
+  it('goes to the match of the clicked snippet, every time, and to the first one from elsewhere on the result', async () => {
+    tauri.content = `one word${' filler'.repeat(40)} two word`
+    const first = { noteId: '/old-id', range: { start: 4, end: 8 } }
+    const at = tauri.content.lastIndexOf('word')
+    const second = { noteId: '/old-id', range: { start: at, end: at + 4 } }
+    await start()
+    search('word')
+    const snippets = results()[0].querySelectorAll<HTMLElement>('.search-snippet')
+
+    snippets[1].querySelector('mark')!.click()
+    snippets[1].click()
+    snippets[0].click()
+    results()[0].querySelector<HTMLElement>('.search-result-heading')!.click()
+    expect(targets).toEqual([second, second, first, first])
+  })
+
+  it('only opens a note that matches in its title alone', async () => {
+    await start()
+    tauri.watching.get('/old')!({
+      changedNotes: [], addedFolders: [], removedNotes: [], removedFolders: [], movedNotes: [],
+      addedNotes: [{ id: 'p', title: 'Plan', content: 'text', folderId: null, updatedAt: 1 }],
+    })
+    search('plan')
+    results()[0].click()
+    expect(document.querySelector('textarea')!.value).toBe('text')
+    expect(targets).toEqual([])
   })
 
   it('shows 100 results and says how many more there are', async () => {

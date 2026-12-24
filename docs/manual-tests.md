@@ -211,5 +211,8 @@ Desktop app, with a scratch vault. Have a note `Hub` that links to `[[Plan]]`, `
 - Search for a word that is only far down a long note, in different case. Verify the text around it shows, with `…` where it was cut, and that the highlighted word is visible.
 - Search for a word that is in one note three times, far apart. Verify its result shows the first two places and then `All 3 matches`. Delete one of the three in the editor, and verify that line goes away.
 - Write `<img src=x onerror=alert(1)>` in a note and search for `onerror`. Verify the result shows it as text and nothing pops up.
+- Search for a word that is twice in a long note, far apart, and click the second place in its result. Verify the editor scrolls to that match, selects it and has the focus. Scroll away and click the same place again: it returns. Click the note's title in the result: it goes to the first match. Repeat with the note closed, already open, and open in another tab.
+- Type a word in a note, then click one of its search results and press Ctrl+Z. Verify the typed word goes away. Click results in a note you haven't edited, and verify the file's modified time doesn't change.
+- Click a result that matches only in its title. Verify the note opens with the cursor where it was.
 - Double-click a result that matches only in its text. Verify the search clears and the folder tree shows the note.
 - In the release build, with a vault of 2,000 notes, search for `e`. Verify results show without a noticeable delay, with a line below them saying how many more notes match. Leave the search open and type in a note. Verify typing doesn't lag.
