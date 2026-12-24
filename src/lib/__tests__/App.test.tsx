@@ -314,6 +314,89 @@ describe('searching', () => {
     expect(results()).toHaveLength(3)
     expect(document.querySelector('.search-more')).toBeNull()
   })
+
+  describe('in one folder', () => {
+    const noChanges: OutsideChanges = { changedNotes: [], addedNotes: [], addedFolders: [], removedNotes: [], removedFolders: [], movedNotes: [] }
+    const titles = () => results().map((r) => r.querySelector('.note-title')!.textContent)
+    const scopes = () => [...document.querySelectorAll('.search-scope button')].map((b) => b.textContent)
+    const pressed = () => document.querySelector('.search-scope [aria-pressed="true"]')?.textContent
+    const everywhere = ['In Home', 'In root', 'In Sub', 'In Work']
+
+    function selectFolder(name: string) {
+      [...document.querySelectorAll<HTMLElement>('.folder-label')].find((l) => l.textContent!.includes(name))!.click()
+    }
+
+    // Work, with Sub inside it, and Home, each with a note, and one more note in the root
+    async function startWithFolders() {
+      await start()
+      const note = (title: string, folderId: string | null) => ({ id: title, title, content: 'word here', folderId, updatedAt: 1 })
+      tauri.watching.get('/old')!({
+        ...noChanges,
+        addedFolders: [{ id: 'work', name: 'Work', parentId: null }, { id: 'sub', name: 'Sub', parentId: 'work' }, { id: 'home', name: 'Home', parentId: null }],
+        addedNotes: [note('In root', null), note('In Work', 'work'), note('In Sub', 'sub'), note('In Home', 'home')],
+      })
+    }
+
+    async function searchInWork() {
+      await startWithFolders()
+      selectFolder('Work')
+      search('word')
+      button('Work')!.click()
+      expect(titles()).toEqual(['In Sub', 'In Work'])
+    }
+
+    it('is offered only with a folder selected, and all notes is the default', async () => {
+      await startWithFolders()
+      search('word')
+      expect(scopes()).toEqual([])
+      expect(titles()).toEqual(everywhere)
+
+      search('')
+      selectFolder('Work')
+      expect(scopes()).toEqual([])
+      search('word')
+      expect(scopes()).toEqual(['All notes', 'Work'])
+      expect(pressed()).toBe('All notes')
+      expect(titles()).toEqual(everywhere)
+    })
+
+    it('finds notes in the folder and its subfolders until all notes is chosen', async () => {
+      await searchInWork()
+      search('word h')  // typing on keeps the folder
+      expect(pressed()).toBe('Work')
+      expect(titles()).toEqual(['In Sub', 'In Work'])
+
+      button('All notes')!.click()
+      expect(titles()).toEqual(everywhere)
+    })
+
+    it('goes back to all notes when the folder is deleted', async () => {
+      await searchInWork()
+      tauri.watching.get('/old')!({ ...noChanges, removedNotes: [{ id: 'In Work', known: 'word here' }, { id: 'In Sub', known: 'word here' }], removedFolders: ['sub', 'work'] })
+      expect(scopes()).toEqual([])
+      expect(titles()).toEqual(['In Home', 'In root'])
+    })
+
+    it('goes back to all notes when the search is cleared', async () => {
+      await searchInWork()
+      search('')
+      search('word')
+      expect(pressed()).toBe('All notes')
+      expect(titles()).toEqual(everywhere)
+    })
+
+    it('goes back to all notes when a folder is created', async () => {
+      await searchInWork()
+      button('+ Folder')!.click()
+      const box = document.querySelector<HTMLInputElement>('.new-folder-input input')!
+      box.value = 'New'
+      box.dispatchEvent(new InputEvent('input', { bubbles: true }))
+      box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      expect(scopes()).toEqual(['All notes', 'New'])
+      expect(pressed()).toBe('All notes')
+      expect(titles()).toEqual(everywhere)
+    })
+  })
 })
 
 describe('files that cannot be read', () => {

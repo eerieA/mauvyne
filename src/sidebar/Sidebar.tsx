@@ -1,6 +1,6 @@
-import { Component, createEffect, createMemo, createSignal, For, Index, onMount, Show } from 'solid-js'
+import { Component, createEffect, createMemo, createSignal, For, Index, on, onMount, Show } from 'solid-js'
 import type { NotesStore } from '../lib/notes'
-import { folderChain } from '../lib/folderPaths'
+import { folderChain, folderIdsWithin } from '../lib/folderPaths'
 import { searchNotes, textMatches, type Range } from '../lib/search'
 import FolderTree from './FolderTree'
 
@@ -53,9 +53,24 @@ const Sidebar: Component<Props> = (props) => {
   const noteRefs = new Map<string, HTMLElement>()
   let treeScrollRef!: HTMLDivElement
 
-  const isSearching = () => query().trim().length > 0
+  // A memo, so the scope resets when a search starts or is cleared, not on every keystroke
+  const isSearching = createMemo(() => query().trim().length > 0)
 
-  const searchResults = createMemo(() => searchNotes(props.store.notes, props.store.folders, query()))
+  const [searchInFolder, setSearchInFolder] = createSignal(false)
+  createEffect(on([selectedFolderId, isSearching], () => setSearchInFolder(false)))
+
+  const selectedFolder = () => {
+    const id = selectedFolderId()
+    return id === null ? undefined : props.store.getFolderById(id)
+  }
+
+  const notesInScope = createMemo(() => {
+    const folder = searchInFolder() ? selectedFolder() : undefined
+    if (!folder) return props.store.notes
+    const folderIds = folderIdsWithin(folder.id, props.store.folders)
+    return props.store.notes.filter((n) => n.folderId !== null && folderIds.has(n.folderId))
+  })
+  const searchResults = createMemo(() => searchNotes(notesInScope(), props.store.folders, query()))
   const shownResults = createMemo(() => new Map(searchResults().slice(0, MAX_RESULTS).map(({ note, titleMatch }) => {
     const { total, snippets } = textMatches(note.content, query())
     const highlighted = snippets.reduce((sum, s) => sum + s.matches.length, 0)
@@ -151,6 +166,20 @@ const Sidebar: Component<Props> = (props) => {
           value={query()}
           onInput={(e) => setQuery(e.currentTarget.value)}
         />
+        <Show when={isSearching() && selectedFolder()}>
+          {(folder) => (
+            <div class="search-scope" role="group" aria-label="Search in">
+              <button aria-pressed={!searchInFolder()} onClick={() => setSearchInFolder(false)}>All notes</button>
+              <button
+                aria-pressed={searchInFolder()}
+                onClick={() => setSearchInFolder(true)}
+                title={`Search in ${folderBadge(folder().id)} and its subfolders`}
+              >
+                {folder().name}
+              </button>
+            </div>
+          )}
+        </Show>
       </div>
 
       <Show when={isSearching()}>

@@ -165,6 +165,40 @@ body {
   border-color: #555;
 }
 
+.search-scope {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.search-scope button {
+  flex-shrink: 0;
+  background: none;
+  border: 1px solid #333;
+  border-radius: 4px;
+  color: #999;
+  cursor: pointer;
+  font-size: 0.75rem;
+  padding: 0.15rem 0.5rem;
+}
+
+/* The folder's name, which can be long */
+.search-scope button:last-child {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-scope button:hover { color: #e0e0e0; }
+
+.search-scope button[aria-pressed="true"] {
+  background: #2a2a2a;
+  border-color: #555;
+  color: #e0e0e0;
+}
+
 .folder-tree-scroll {
   flex: 1;
   overflow-y: auto;
