@@ -42,10 +42,11 @@ Out of scope until missed: fuzzy matching, regular expressions, searching frontm
 
 1. When a folder is selected in the tree, the search box offers two scopes: all notes (the default) and that folder with its subfolders. The folder's name is shown, because the tree is hidden during a search.
 2. Use `folderIdsWithin` in `src/lib/folderPaths.ts` to find the folders. If the selected folder is deleted, the search goes back to all notes.
+3. The search also goes back to all notes when it is cleared or the selected folder changes. `+ Folder` selects the folder it creates, so a folder search would otherwise jump to that empty folder.
 
 **Files changed:** `src/sidebar/Sidebar.tsx`, `src/styles.css`.
 
-**Verify:** tests that the folder scope finds notes in it and its subfolders but not elsewhere, and that deleting the folder goes back to all notes. The choice isn't offered with no folder selected.
+**Verify:** tests that the folder scope finds notes in it and its subfolders but not elsewhere, and that deleting the folder, clearing the search and creating a folder during a search each go back to all notes. The choice isn't offered with no folder selected.
 
 ### Phase 4 - Find within a note
 
