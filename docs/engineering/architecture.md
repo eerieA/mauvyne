@@ -116,6 +116,23 @@ Renaming a note or folder, or creating a note that makes a bare link ambiguous, 
 
 The open tabs are a list of note ids in `Workspace` (`src/App.tsx`).
 
+## Search
+
+`src/lib/search.ts` finds the notes whose title or text contains the query, and the snippets the sidebar shows. The query is plain text, matched ignoring case. Positions come from the original text, not a lowercased copy: lowercasing can change a text's length, which would shift every later position.
+
+**Decision:** no search index, library or Web Worker.
+
+- **Why:** every note is already in memory, and scanning 2,000 notes (10 MB) for a word took about 6 ms. An index would have to be kept in step with every edit, rename and outside change to save time nobody would notice.
+- **Left out of the sidebar search until missed:** fuzzy matching, regular expressions, searching frontmatter, and replacing across notes. The find panel within a note does have regular expressions.
+- **Revisit when** a real vault makes typing in the search box feel slow.
+
+**Decision:** the folder a search is limited to is chosen from the folder's context menu, and is separate from the folder selected in the tree, which only decides where new notes and folders go.
+
+- **Alternatives:** searching the selected folder ties the search to a selection made for another reason. An input for the folder's name always takes up space, and needs paths or autocomplete because names can repeat.
+- **Consequences:** the sidebar keeps two folders, and shows the search's one below the search box so a limited search isn't mistaken for a full one.
+
+Finding and replacing within a note is CodeMirror's own search package. Its panel is part of the note's `EditorState`, so it is open or closed per note.
+
 ## Storage
 
 | Mode | Storage | Notes location |
