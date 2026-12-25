@@ -4,6 +4,7 @@ import { EditorState } from '@codemirror/state'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
 import { languages } from '@codemirror/language-data'
+import { openSearchPanel, search, searchKeymap, SearchQuery, setSearchQuery } from '@codemirror/search'
 import { oneDark } from '@codemirror/theme-one-dark'
 import { wikilinkAutocomplete } from './wikilinkCompletion'
 import { externalChange } from './externalChange'
@@ -12,7 +13,8 @@ import type { Range } from '../lib/search'
 import type { LinkIndex } from '../lib/wikilinks'
 
 // A place in a note to go to. Each new object is a new request, even for the same place.
-export interface EditorTarget { noteId: string; range: Range }
+// With `find`, the find panel opens for the text there, to go through its other matches.
+export interface EditorTarget { noteId: string; range: Range; find?: boolean }
 
 interface Props {
   note: Note | undefined
@@ -33,7 +35,9 @@ const Editor: Component<Props> = (props) => {
       doc: note.content,
       extensions: [
         history(),
-        keymap.of([...defaultKeymap, ...historyKeymap]),
+        search(),
+        // Search first: the default Escape would clear the selected match before closing the panel
+        keymap.of([...searchKeymap, ...defaultKeymap, ...historyKeymap]),
         markdown({ codeLanguages: languages }),
         oneDark,
         EditorView.lineWrapping,
@@ -45,6 +49,12 @@ const Editor: Component<Props> = (props) => {
         }),
       ],
     })
+  }
+
+  // A new query, so options left on in the panel (match case, by word) can't hide matches
+  function findAll(text: string) {
+    view.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: text, literal: true })) })
+    openSearchPanel(view)
   }
 
   onMount(() => {
@@ -93,7 +103,8 @@ const Editor: Component<Props> = (props) => {
       selection: { anchor: start, head: end },
       effects: EditorView.scrollIntoView(start, { y: 'center' }),
     })
-    view.focus()
+    if (target.find) findAll(view.state.sliceDoc(start, end))
+    else view.focus()
   }))
 
   onCleanup(() => view?.destroy())

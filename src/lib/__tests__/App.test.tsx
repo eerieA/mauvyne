@@ -290,6 +290,16 @@ describe('searching', () => {
     expect(targets).toEqual([second, second, first, first])
   })
 
+  it('goes to the first match with the find panel from the total, without a new tab', async () => {
+    const far = ' filler'.repeat(40)
+    tauri.content = `one word${far} two word${far} three word`
+    await start()
+    search('word')
+    results()[0].querySelector<HTMLElement>('.search-total')!.click()
+    expect(targets).toEqual([{ noteId: '/old-id', range: { start: 4, end: 8 }, find: true }])
+    expect(document.querySelector('.tab')).toBeNull()
+  })
+
   it('only opens a note that matches in its title alone', async () => {
     await start()
     tauri.watching.get('/old')!({

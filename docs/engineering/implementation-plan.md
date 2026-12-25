@@ -67,6 +67,6 @@ Ctrl+F works while the editor has the focus. Elsewhere the webview or browser ma
 
 **Files changed:** `package.json`, `src/App.tsx`, `src/editor/Editor.tsx`, `src/sidebar/Sidebar.tsx`, `src/styles.css`.
 
-**Verify:** in the release build, open a search result and press Ctrl+F: the panel has the word filled in, and Enter goes through every match, including ones far down a long note. Clicking `All 7 matches` gives the same panel, and adds no tab. Escape closes it and returns to the text. Replace changes the note, saves it, and can be undone. Switching notes and back keeps each note's undo history. The other shortcuts in the package don't clash with the editor's own.
+**Verify:** open a search result and press Ctrl+F: the panel has the word filled in, and Enter goes through every match, including ones far down a long note. Clicking `All 7 matches` gives the same panel, and adds no tab. Escape closes it and returns to the text. Replace changes the note, saves it, and can be undone. Switching notes and back keeps each note's undo history. The other shortcuts in the package don't clash with the editor's own.
 
 With each phase, update the search entries in `README.md` and add its checks to `docs/manual-tests.md`.

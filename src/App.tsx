@@ -277,9 +277,9 @@ function Workspace(props: WorkspaceProps) {
     }
   }
 
-  function openAt(noteId: string, range: Range) {
+  function openAt(noteId: string, range: Range, find?: boolean) {
     store.setCurrentId(noteId)
-    setTarget({ noteId, range })
+    setTarget({ noteId, range, find })
   }
 
   const openTabs = () => openTabIds()

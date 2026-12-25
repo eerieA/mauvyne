@@ -7,7 +7,7 @@ import FolderTree from './FolderTree'
 interface Props {
   store: NotesStore
   onOpenTab: (id: string) => void
-  onOpenAt: (id: string, range: Range) => void
+  onOpenAt: (id: string, range: Range, find?: boolean) => void
   vaultPath: string | null  // null in browser mode, which has no vault
   onChangeVault: () => void
 }
@@ -218,7 +218,15 @@ const Sidebar: Component<Props> = (props) => {
                   )}
                 </Index>
                 <Show when={result()?.allShown === false}>
-                  <div class="search-total">All {result()?.total} matches</div>
+                  <div
+                    class="search-total"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      const first = result()?.snippets[0]
+                      if (first) props.onOpenAt(note.id, first.position, true)
+                    }}
+                    title="Click to go through all matches, double-click to reveal in folder tree"
+                  >All {result()?.total} matches</div>
                 </Show>
               </div>
             }}

@@ -427,6 +427,10 @@ body {
   margin-top: 0.15rem;
 }
 
+.search-total:hover {
+  color: #ccc;
+}
+
 .search-result mark {
   background: #5a4a1a;
   color: #f0e0b0;
@@ -623,6 +627,76 @@ body {
 
 .editor .cm-gutters {
   display: none;
+}
+
+/* The find panel, and the go to line dialog that comes with its shortcuts */
+
+.editor .cm-panels {
+  background: #222;
+  color: #ccc;
+  color-scheme: dark;
+}
+
+.editor .cm-panels.cm-panels-bottom {
+  border-top: 1px solid #333;
+}
+
+.editor .cm-panels .cm-textfield,
+.editor .cm-panels .cm-button {
+  background: #1a1a1a;
+  border: 1px solid #444;
+  border-radius: 4px;
+  padding: 0.2rem 0.5rem;
+  color: #e0e0e0;
+  font: inherit;
+  font-size: 0.8rem;
+}
+
+.editor .cm-panels .cm-button {
+  background: #2a2a2a;
+  cursor: pointer;
+}
+
+.editor .cm-panels .cm-button:hover {
+  background: #383838;
+}
+
+.editor .cm-panels .cm-textfield:focus {
+  outline: none;
+  border-color: #888;
+}
+
+.editor .cm-panel.cm-search {
+  padding: 0.35rem 0.6rem;
+}
+
+.editor .cm-panel.cm-search label {
+  font-size: 0.8rem;
+}
+
+.editor .cm-panel.cm-search [name="close"] {
+  padding: 0.2rem 0.4rem;
+  color: #aaa;
+  cursor: pointer;
+}
+
+.editor .cm-content .cm-searchMatch,
+.editor .cm-content .cm-searchMatch * {
+  color: #f0e0b0;
+}
+
+.editor .cm-content .cm-searchMatch {
+  background: #5a4a1a;
+  outline: none;
+}
+
+.editor .cm-content .cm-searchMatch-selected,
+.editor .cm-content .cm-searchMatch-selected * {
+  color: #1a1a1a;
+}
+
+.editor .cm-content .cm-searchMatch-selected {
+  background: #e0b040;
 }
 
 /* ── Preview ── */
