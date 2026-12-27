@@ -2,13 +2,15 @@
 
 Ideas for later versions, none of them built. The version being worked on has its steps and status in [implementation-plan.md](engineering/implementation-plan.md), and [architecture.md](engineering/architecture.md) describes how Lichra works now. When a version ships, move any design worth keeping to `architecture.md` and remove its section here.
 
-## v4: Cloud & Collaboration
+## v4: Cloud Sync
 
-**Cloud storage adapter**: implement `StorageAdapter` backed by a cloud API (e.g. Google Drive, S3). The interface is already designed for this; the app core needs no changes.
+Users can connect their own Google Drive to keep a vault the same on all their devices, first in the desktop app and then in browser mode on an official website. Every device keeps the whole vault and works offline. The design, its reasons and the steps are in [implementation-plan.md](engineering/implementation-plan.md).
 
-**Hosted service**: deploy as a web service on a VPS or platform like Render. A `ServerStorageAdapter` reads/writes files on the server filesystem or object store behind an HTTP API. Multi-user isolation and auth are the main additions.
+**Left for later, if missed:**
 
-**Cross-device sync**: once a cloud or server adapter exists, sync comes from pointing multiple clients at the same backend.
+- **Other cloud storage**, such as S3.
+- **Staying signed in in a browser**, which needs a small server.
+- **Sharing a vault with other people**, which needs permissions and a way to merge edits to the same note.
 
 ## v5: Multi-pane Layout
 
