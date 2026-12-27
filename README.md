@@ -1,6 +1,10 @@
 # Lichra
 
-A fast, local-first Markdown workspace. Write and link notes with immediate visual feedback, without cloud or sync.
+A fast, local-first Markdown workspace. Write and link notes with immediate visual feedback. Notes stay on your device, and no extra accounts to create.
+
+Lichra is made mainly for fiction writers, who keep notes on characters, places and plots and need to move between them while writing. It suits other writing too, such as marketing and advertising copy.
+
+Planned next: writing on phones and tablets, and optional sync between your devices through your own Google Drive. See the [roadmap](docs/roadmap.md).
 
 ## Features
 

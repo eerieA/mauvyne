@@ -2,17 +2,28 @@
 
 Ideas for later versions, none of them built. The version being worked on has its steps and status in [implementation-plan.md](engineering/implementation-plan.md), and [architecture.md](engineering/architecture.md) describes how Lichra works now. When a version ships, move any design worth keeping to `architecture.md` and remove its section here.
 
-## v4: Cloud Sync
+## v4: Phones and Cloud Sync
 
-Users can connect their own Google Drive to keep a vault the same on all their devices, first in the desktop app and then in browser mode on an official website. Every device keeps the whole vault and works offline. The design, its reasons and the steps are in [implementation-plan.md](engineering/implementation-plan.md).
+Users can write on a phone or tablet, in browser mode on an official website, and connect their own Google Drive to keep a vault the same on all their devices. Every device keeps the whole vault and works offline, and none needs another app installed. The design, its reasons and the steps are in [implementation-plan.md](engineering/implementation-plan.md).
 
 **Left for later, if missed:**
 
+- **Apps from the app stores**, if the website gets in the way of writing on a phone.
 - **Other cloud storage**, such as S3.
 - **Staying signed in in a browser**, which needs a small server.
 - **Sharing a vault with other people**, which needs permissions and a way to merge edits to the same note.
 
-## v5: Multi-pane Layout
+## v5: Images
+
+Show a vault's images in the preview, on every device. Character and place notes often include art, and Lichra shows no images from the vault yet. This comes before the multi-pane layout because there is no way to see the art in Lichra now, while several notes can already be read one after another.
+
+1. **Desktop:** show images that a note refers to with `![](path)` or Obsidian's `![[image.png]]`, from the vault folder only.
+2. **Sync:** upload and download image files too. When both sides changed an image, keep both, as with notes.
+3. **Browser mode:** keep images in IndexedDB, and add one to a note from the phone's photos or camera.
+
+**To decide:** whether a phone downloads every image or only those in notes the user opens. Images are far larger than notes, and phones have limited storage and mobile data, but an image that wasn't downloaded is missing on a plane.
+
+## v6: Multi-pane Layout
 
 A Blender-style free-form layout: the workspace beside the sidebar is divided into *areas* that can be split, joined, and resized. The whole layout lives inside one window and is plain HTML/CSS/SolidJS in the webview; Tauri has no involvement.
 
@@ -38,6 +49,8 @@ A Blender-style free-form layout: the workspace beside the sidebar is divided in
 **Decision:** the sidebar is fixed, not an area type.
 
 - **Why:** it is simpler, and the file tree can't be lost by switching or joining areas.
+
+**Narrow screens**: a phone keeps v4's layout, which shows the sidebar, the editor or the preview one at a time, and has no areas. The saved tree is left as it is, so a window made narrow and wide again gets its layout back.
 
 **Good default tree**: Lichra ships with a default layout (note pane | live preview, beside the sidebar), so writers who never touch the layout get a simple, fixed-feeling workspace.
 
@@ -68,14 +81,14 @@ A Blender-style free-form layout: the workspace beside the sidebar is divided in
 
 **Tech stack note:** a split tree in SolidJS is modest in size, so no layout library is needed (docking libraries target IDE-style tab docking rather than Blender-style split/join). Multiple simultaneous `EditorView` instances are lightweight enough for prose-sized notes; the existing debounce and large-note threshold already handle multiple concurrent renders.
 
-## v6: WYSIWYG Mode
+## v7: WYSIWYG Mode
 
-Optional: build it only if writing with the syntax visible still bothers after v5.
+Optional: build it only if writing with the syntax visible still bothers after v6.
 
 **Decision:** WYSIWYG comes after the multi-pane layout, as a third mode of the note pane's toggle.
 
 - **Why:** a preview beside the editor covers seeing the result, at much less cost. It doesn't cover typing in formatted text, so WYSIWYG is kept.
-- **Alternatives:** building it first, in place of the side-by-side layout, would remove a layout that v5 has as its default.
+- **Alternatives:** building it first, in place of the side-by-side layout, would remove a layout that v6 has as its default.
 
 **First step**: a mode that renders Markdown inline using CodeMirror's decoration API (headings, bold, italic, links rendered visually; raw syntax hidden). Scope: headings, bold, italic, inline code, links. Tables and fenced code blocks remain as raw Markdown with syntax highlighting.
 

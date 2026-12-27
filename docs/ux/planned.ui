@@ -1,4 +1,4 @@
-# A prototype of Lichra from v5 onwards: the default layout, a layout split into three
+# A prototype of Lichra from v6 onwards: the default layout, a layout split into three
 # note panes, and where a wikilink clicked in each kind of preview opens.
 # Compile from the repo root: npx cyanotype docs/ux/planned.ui tmp/planned.html
 

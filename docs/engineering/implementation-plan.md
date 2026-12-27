@@ -2,18 +2,20 @@
 
 The steps and status of the version being worked on. Earlier plans are in this file's git history.
 
-## v4 - Cloud Sync
+## v4 - Phones and Cloud Sync
 
-A user can connect their own Google Drive and keep a vault the same on all their devices, in the desktop app and in browser mode. Sync is optional and off until they connect, and neither needs an account without it. Every device keeps the whole vault, as files on desktop and in IndexedDB in a browser, and works fully without a connection.
+A user can write on a phone or tablet, connect their own Google Drive, and keep a vault the same on all their devices. Phones and tablets use browser mode, on an official website. Computers use the desktop app or the website. Sync is optional and off until the user connects, and nothing needs an account without it. Every device keeps the whole vault, as files on desktop and in IndexedDB in a browser, and works fully without a connection.
+
+v4 is finished when this works: a user edits character notes on a phone in a plane, without a connection. After landing they open Lichra, tap once to sync, and continue on their PC at home. No other app is needed on either device.
 
 Scope:
 
 - One person's devices, one cloud storage at a time. Each user signs in to their own Google account, and Lichra has no server.
-- Desktop first (phases 2 to 5), then browser mode (phase 6). Phases 3 and 4 build the parts both use.
+- Browser mode on phones first (phases 1 and 2), because everything after depends on people wanting to write there. Then sync, on desktop (phases 4 to 7) before the browser (phase 8). Phases 5 and 6 build the parts both use.
 - One official website for browser mode, made of static files.
-- Notes and folders. Other files in the vault, such as images, stay on the device, as do notes Lichra can't read.
+- Notes and folders. Other files in the vault stay on the device, as do notes Lichra can't read. That includes images, which Lichra doesn't show on any device yet (see v5 in the [roadmap](../roadmap.md)).
 
-Out of scope: S3 and other storage, a server that stores notes or sign-ins, support for other people hosting their own copy of the site, sharing a vault with other people, merging two edits of one note into one text, and choosing which notes to sync.
+Out of scope: apps from the app stores, S3 and other storage, a server that stores notes or sign-ins, support for other people hosting their own copy of the site, sharing a vault with other people, merging two edits of one note into one text, and choosing which notes to sync.
 
 ### Design
 
@@ -30,20 +32,32 @@ flowchart LR
     Fetch <--> Drive
 ```
 
+**Decision:** Lichra syncs by itself, instead of asking users to install a cloud storage app on each device.
+
+- **Why:** phones. A cloud storage app on a computer keeps a real folder that Lichra can open, but on a phone it generally gives other apps no folder to edit offline. The desktop app needs sync too, because with `drive.file` (below) a phone probably can't see notes that Google's own app uploaded from the PC.
+- **Consequences:** a vault can end up synced twice, by Lichra and by another app that syncs its folder. Identical changes are harmless, but both can act on one conflict and leave extra copies. Lichra can't detect this reliably, so the connect screen says to use only one of them.
+
+**Decision:** phones and tablets use the website, not an app from a store.
+
+- **Why:** it needs no install, and it is the browser mode that exists, with its storage and editor.
+- **Alternatives:** Tauri can build mobile apps, but they need store accounts and reviews, and a way to store notes on each system.
+- **Consequences:** Safari [deletes a site's data](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/) after seven days of use without a visit to the site. A web app added to the home screen counts its own days, so on iPhone and iPad Lichra asks the user to add it there.
+- **Revisit when** the trial at the end of phase 2 shows that the browser gets in the way of writing.
+
 **Decision:** sync runs beside the local storage and is not a `StorageAdapter`.
 
-- **Why:** the vault must work offline, so the copy on the device stays the source of truth. To the store, a synced change is one more change made outside Lichra, which it already handles, unsaved text included.
+- **Why:** the vault must work offline, so the copy on the device stays the source of truth. To the store, a synced change is one more change made outside Lichra, which it already handles. Only the questions it asks about such changes differ (phase 6).
 - **Alternatives:** a Drive adapter behind the storage port would need a connection for every load and save, or a second local copy inside it.
 
 **Decision:** Google Drive comes before S3.
 
 - **Why:** people who download Lichra are likely to have a Google account, and signing in is easier than creating a bucket and keys. A Drive file also keeps its id when renamed, while S3 has [no rename for ordinary buckets](https://docs.aws.amazon.com/AmazonS3/latest/API/API_RenameObject.html).
-- **Consequences:** S3 can refuse a write if the file has changed, and [Drive documents no such check](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/update). Two devices uploading one note at the same moment are therefore detected after the upload (phase 4).
+- **Consequences:** S3 can refuse a write if the file has changed, and [Drive documents no such check](https://developers.google.com/workspace/drive/api/reference/rest/v3/files/update). Two devices uploading one note at the same moment are therefore detected after the upload (phase 6).
 
 **Decision:** ask only for the `drive.file` permission.
 
 - **Why:** it limits Lichra to its own files, and Google doesn't class it as sensitive, so [verification is optional](https://support.google.com/cloud/answer/13463073). It is needed only to show Lichra's name and logo on the sign-in screen. Full Drive access is restricted, which means a mandatory and stricter review.
-- **Consequences:** a note put into the folder on the Drive website probably won't sync. Phase 1 checks this.
+- **Consequences:** a note put into the folder on the Drive website, or by Google's desktop app, probably won't sync. Phase 3 checks this.
 
 **Decision:** on desktop, Rust holds the sign-in and sends every Drive request. TypeScript decides what to sync and builds the requests.
 
@@ -58,7 +72,7 @@ flowchart LR
 - **Consequences:** Google gives a page without a server [only a short-lived token](https://developers.google.com/identity/oauth2/web/guides/choose-authorization-model), about an hour in its examples, and a new one needs a click. Someone hosting their own copy needs their own Google project, because Google must know each site's address, and that copy probably can't see files made by the official apps.
 - **Revisit when** users find the click too annoying.
 
-**Sync record:** for each synced note and folder, its path, Drive id, Drive revision, and the SHA-256 of its bytes when last synced. It is what tells "deleted here" from "created there". Each device has its own. On desktop it is kept per vault in the app-data directory, because the vault may be copied. In a browser it is in the same IndexedDB database as the notes, so that clearing one clears both: a record without its notes would look as if every note had been deleted. Losing it loses no text: the next sync compares everything as on a first connection, although notes deleted since the last sync come back.
+**Sync record:** for each synced note and folder, its path, Drive id, Drive revision and `version`, and the SHA-256 of its bytes when last synced. It also has where the note is now, if it was renamed in Lichra since, and any upload that was started but not confirmed (phase 6). It is what tells "deleted here" from "created there". Each device has its own. On desktop it is kept per vault in the app-data directory, because the vault may be copied. In a browser it is in the same IndexedDB database as the notes, so that clearing one clears both: a record without its notes would look as if every note had been deleted. Losing it loses no text: the next sync compares everything as on a first connection, although notes deleted since the last sync come back.
 
 **What happens to a note**, comparing this device and Drive with the record:
 
@@ -75,73 +89,106 @@ flowchart LR
 
 A rename or move counts separately from a text change, so a rename on one device and an edit on another both apply. If both devices renamed a note, Drive's name wins.
 
-**Decision:** when both sides changed a note, this device's text keeps the title and is uploaded, and Drive's text becomes a new note beside it, such as `Plan (other version)`.
+**Decision:** when both sides changed a note, this device's text keeps the title and is uploaded, and Drive's text becomes a new note beside it, such as `Plan (other version)`. This also holds for text typed while a change arrives.
 
 - **Why:** nothing is lost, the text being typed doesn't change under the cursor, and nobody has to answer a question before syncing continues. The new note syncs like any other, so every device gets both.
 - **Alternatives:** the existing question about which version to keep discards one of them, and many notes can conflict after a long time offline. Merging the texts can produce sentences nobody wrote.
 - **Revisit when** other-version notes turn up often in real use.
 
-### Phase 1 - Check what Drive allows
+### Phase 1 - Browser mode on a phone
 
-The design depends on behavior that Google's documentation doesn't settle. Test it with a throwaway script and two sign-ins of the same account, before building on it. Create the Google Cloud project first, with a desktop and a web OAuth client in it.
+1. **One thing at a time.** When the window is too narrow for the sidebar, editor and preview side by side, show one of them. The breadcrumb row gets a button that opens the sidebar, and an Edit/Preview toggle, which v6 also puts there. Opening a note closes the sidebar. The same layout applies to a narrow desktop window.
+2. **No action that needs a mouse.** Renaming, deleting, opening in a tab, searching in a folder and revealing a search result now need a right-click or a double-click. On touch screens each row gets a button that opens its menu, and search results get a menu with **Show in folder tree**. Menus stay inside the screen.
+3. **Touch sizes.** Buttons and rows are large enough for a finger. Text fields and the editor use at least 16px text, because Safari on iPhone zooms in on smaller fields.
+4. **The on-screen keyboard** must not cover the line being typed, the find panel or the link picker.
+5. **Save when the page is hidden.** Call the store's `flush` on `visibilitychange`, because a phone can end a hidden page [without another event](https://developer.mozilla.org/en-US/docs/Web/API/Document/visibilitychange_event). This also narrows the open issue about quitting in [tech-debt.md](tech-debt.md).
+6. **Build for Safari too.** The build targets only `chrome105` now.
+
+Leave out until the trial shows it is missed: a toolbar for Markdown symbols and `[[`, undo and redo buttons, and swipe gestures.
+
+**Files changed:** `src/App.tsx`, `src/sidebar/Sidebar.tsx`, `src/sidebar/FolderTree.tsx`, `src/editor/Editor.tsx`, `src/styles.css`, `index.html`, `vite.config.ts`.
+
+**Verify:** tests that opening a note closes the sidebar, that every menu action works without a right-click or double-click, and that hiding the page saves pending text. By hand in a browser's phone and tablet views: create, rename, move through and delete notes and folders, search, and follow a link. Real devices follow in phase 2, because over plain HTTP the browser withholds features Lichra uses for note ids and hashes, and the dev server has no HTTPS.
+
+### Phase 2 - The website, offline
+
+1. **Address.** Buy the domain and choose the app's address before anyone uses it: browsers keep notes per address, so moving later leaves them behind. Host the build on Cloudflare as static files, with no Worker code.
+2. **Security headers.** Send a Content Security Policy as strict as the desktop one.
+3. **Open without a connection.** Add a service worker that keeps the app's files, so the site opens offline after the first visit. A new version takes effect at the next launch, never in the middle of editing.
+4. **Home screen.** Add a web app manifest and icons. On iPhone and iPad, suggest adding Lichra to the home screen before the first note is written, because notes written in a Safari tab may not be there in the home screen app.
+5. **Protect the notes.** Ask the browser for persistent storage. If it refuses, say that the browser may clear the notes. Until sync works they exist only on that device, so the site says that too.
+6. **Notice changes from other tabs.** The browser adapter remembers each note's text as last read or written, and a save checks it in the same transaction, failing with `ChangedOutsideError` as on desktop. After a save, it tells other tabs, which read the changes and pass them to `applyOutsideChanges`. Without this, two tabs already overwrite each other's edits.
+7. Publish a new version of the site on purpose, not on every push to `main`.
+
+**Files changed:** `src/lib/storage-indexeddb.ts`, `src/App.tsx`, `index.html`, a service worker, a web app manifest, and the Cloudflare settings and headers.
+
+**Verify:** a test that two tabs editing one note lose nothing. By hand on the published site, because the headers and the service worker exist only there, on an iPhone, an Android phone and a tablet: add it to the home screen, write a note in airplane mode, close and reopen it still offline, and publish a new version while a note is open. Check whether notes from a Safari tab show in the home screen app.
+
+**Trial:** write real character notes on a phone for a week, keeping a copy of anything that matters. Then decide: continue, fix what got in the way first, or reconsider an app from the stores. Phases 3 to 7 hold either way, apart from the web client in phase 3.
+
+### Phase 3 - Check what Drive allows
+
+The design depends on behavior that Google's documentation doesn't settle. Test it with a throwaway script and two sign-ins of the same account, before building on it. It doesn't depend on phases 1 and 2 and can be done at any time before phase 4. Create the Google Cloud project first, with a desktop and a web OAuth client in it.
 
 1. With `drive.file`, does a second device see files that Lichra created on the first? **If not, stop:** the permission or the storage has to change.
 2. Does it see a file added by hand on the Drive website, and an edit made there to a file Lichra created?
 3. Does listing files return all of Lichra's files, with trashed ones marked, and how soon does it show a change from the other device?
-4. Does an upload create a revision that can be listed, with the one it replaced before it? Phase 4 depends on this to find simultaneous uploads.
-5. Does sign-in work without a client secret? The documentation calls it optional, and says a desktop app can't keep one secret.
-6. What does publishing the OAuth app require? While its status is "Testing", [sign-ins expire after 7 days](https://developers.google.com/identity/protocols/oauth2), so it must be published before others use it. Verification can wait for phase 6, because it needs [a homepage on a domain Lichra owns](https://support.google.com/cloud/answer/13464321).
-7. With `drive.file`, do the desktop client and the web client see each other's files, in both directions? Google's documentation doesn't say. If not, phase 6 can't share a vault with the desktop app and has to be planned again. Phases 2 to 5 aren't affected.
-8. In a browser, how long does a token last, and does renewing it take one click or the whole sign-in again?
+4. Does an upload create a revision that can be listed, with the one it replaced before it? Phase 6 depends on this to find simultaneous uploads. If not, only the check before an upload remains, and of two uploads in the same moment the later one wins. Decide then whether that is acceptable.
+5. Does sign-in work without a client secret? The documentation calls it optional, and says a desktop app can't keep one secret. If a secret is needed after all, it ships in the app and is treated as public.
+6. What does publishing the OAuth app require? While its status is "Testing", [sign-ins expire after 7 days](https://developers.google.com/identity/protocols/oauth2), so it must be published before others use it. Verification can wait for phase 8, because it needs [a homepage on a domain Lichra owns](https://support.google.com/cloud/answer/13464321).
+7. With `drive.file`, do the desktop client and the web client see each other's files, in both directions? Google's documentation doesn't say. **If not, stop:** a phone and a PC couldn't share a vault, which is what v4 is for.
+8. In a browser, how long does a token last, and does renewing it take one click or the whole sign-in again? Do both work in a web app opened from the home screen of an iPhone?
 
 **Files changed:** this plan, with the answers and any change to the design.
 
 **Verify:** each question has an answer that was observed, not assumed.
 
-### Phase 2 - Connect Google Drive
+### Phase 4 - Connect Google Drive
 
 1. New Rust module `src-tauri/src/google_auth.rs`. It opens Google's sign-in page in the default browser and receives the answer on a temporary `127.0.0.1` port, using PKCE and a `state` value that it checks. Google [no longer supports custom URI schemes](https://developers.google.com/identity/protocols/oauth2/native-app) for this. Waiting ends when the user cancels, or after a few minutes.
 2. Keep the refresh token in the system's credential store (Credential Manager, Keychain, Secret Service), never in a file. If there is none, as on some Linux systems, connecting fails with that reason.
 3. No command returns a token to the webview.
-4. Add **Connect Google Drive** at the bottom of the sidebar, next to **Change vault**. Once connected, it shows the account and offers **Disconnect**, which revokes the sign-in and deletes the token and the sync records. Notes stay on the device and in Drive.
+4. Add **Connect Google Drive** at the bottom of the sidebar, next to **Change vault**. Before connecting, it says not to keep the vault in a folder another app syncs. Once connected, it shows the account and offers **Disconnect**, which revokes the sign-in and deletes the token and the sync records. Notes stay on the device and in Drive.
 5. If Google refuses the refresh token, the sidebar asks the user to connect again. The sync record is kept, so sync continues where it stopped.
 
 **Files changed:** `src-tauri/src/google_auth.rs`, `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`, new `src/lib/googleDesktop.ts` (the only caller of these commands), `src/sidebar/Sidebar.tsx`, `src/App.tsx`, `src/styles.css`.
 
 **Verify:** Rust tests that an answer with the wrong `state` is refused and that cancelling frees the port. By hand on each system: connect, restart and still be connected, cancel in the browser, disconnect, and revoke access in the Google account and get asked to connect again. The token is in no file under the app-data directory.
 
-### Phase 3 - Decide what to sync
+### Phase 5 - Decide what to sync
 
 1. New pure module `src/lib/syncPlan.ts`. `planSync(local, remote, record)` returns the list of changes to make on each side, following the table above. It does no I/O.
-2. Match notes on Drive by id, which shows renames directly. On this device, match a missing path to a new one with `matchRenames` from `src/lib/outsideRenames.ts`. A note renamed and edited between two syncs can't be matched and becomes a delete and a new note, which loses no text.
+2. Match notes on Drive by id, which shows renames directly. On this device, take renames made in Lichra from the record. Matching those by text would fail whenever the note was also edited, as when a folder is renamed and the links between its notes are updated. Match other missing paths to new ones with `matchRenames` from `src/lib/outsideRenames.ts`. A note renamed by another tool and also edited can't be matched and becomes a delete and a new note, which loses no text.
 3. Compare paths as Lichra compares titles, ignoring case, and in one Unicode form. A Drive name that `nameProblem` refuses isn't downloaded. It is listed with the reason.
 4. Drive allows two files with one name in a folder. The oldest keeps the name, with the Drive id settling a tie, and the other gets a free title. Two folders with one name become one, keeping the oldest. Every device then makes the same choice.
 5. A file that can't be read on this device, or a folder that can't be opened, is left alone on both sides. It doesn't count as deleted.
 6. Folders: create them before what goes in them. A renamed folder is a new folder, with its notes moved into it and the old one removed. Remove a folder on this device only if it is empty, counting files Lichra doesn't show. Otherwise it stays and is uploaded again.
-7. If a plan would delete more than 20 notes on either side, sync stops and asks first. A drive that isn't mounted properly, or a folder emptied by mistake, must not empty the other side.
+7. If a plan would delete more than 20 notes, or more than half of the vault, on either side, sync stops and asks first. A drive that isn't mounted properly, or a folder emptied by mistake, must not empty the other side.
+8. A listing can be older than the last sync, because Google doesn't say how current it is. Ignore a file whose `version` is lower than the one in the record. Otherwise Lichra's own upload could look like a change back to the old text.
 
 **Files changed:** `src/lib/syncPlan.ts`, `src/lib/outsideRenames.ts` only if matching needs it.
 
-**Verify:** a unit test for each row of the table and each rule above. A test with random sequences of create, edit, rename, move, delete and sync on three simulated devices, with syncs interrupted at any step: after every device has synced until nothing changes, all have the same notes, and no text that was present on a device when someone else's change arrived is gone, unless a user deleted or replaced it.
+**Verify:** a unit test for each row of the table and each rule above. Include a folder of more than 20 notes that link to each other, renamed with its links updated: it causes no deletes and no question.
 
-### Phase 4 - Sync on request
+### Phase 6 - Sync on request
 
-1. New module `src/lib/drive.ts`, the Drive client: list Lichra's files, download, upload, move or rename, create a folder, and move to the Drive trash. It is given the function that sends a request. On desktop that is one command in the new Rust module `src-tauri/src/drive.rs`, which adds the token and checks the address and method. Send a few requests at a time. Wait and retry with growing delays when Google answers 403 for a rate limit, 429 or 5xx. Don't retry a create whose answer was lost: the next sync finds the file and pairs it.
+1. New module `src/lib/drive.ts`, the Drive client: list Lichra's files, download, upload, move or rename, create a folder, and move to the Drive trash. It is given the function that sends a request. On desktop that is one command in the new Rust module `src-tauri/src/drive.rs`, which adds the token and checks the address and method. Send a few requests at a time. Wait and retry with growing delays when Google answers 403 for a rate limit, 429 or 5xx. Give every new file an id from Drive's `generateIds`, so a create whose answer was lost [can be retried](https://developers.google.com/workspace/drive/api/guides/manage-uploads) without making a second file.
 2. List all of Lichra's files on every sync instead of asking Drive for changes. For 2,000 notes that is a few requests, and there is no change token to keep. Before treating a missing file as deleted, ask Drive for it by id. If the vault's own Drive folder is missing or trashed, stop and say so.
-3. Add an interface for the local side of sync, separate from `StorageAdapter` because the store never uses it. The desktop adapter implements it here, and the browser adapter in phase 6. It has two operations. One lists the vault's notes and folders with hashes of their bytes. The other applies a batch of changes. Bytes are copied exactly, so frontmatter, line endings and a byte order mark survive.
-4. On desktop, both run in the adapter's queue, and no network request does, so saving never waits for Drive. Download first, then apply the batch. Before each change, check that the file still has the hash the plan was made from, and leave it for the next sync if not. Write through a temporary file, and delete through the OS trash.
-5. After a batch, the adapter compares the vault with what it knows, as it does after watcher events, and passes the differences to `applyOutsideChanges`. Don't rely on the watcher, which some vaults don't have. Report renames and text changes together: links already updated on the other device then cause no question here.
-6. New module `src/lib/sync.ts` runs one sync at a time: read both sides, plan, transfer, apply, update the record. Record each item only after it is done on both sides. An interrupted sync then repeats a step at most, and identical bytes are never a conflict.
-7. Before an upload, check that the Drive revision is the one in the plan. After it, check that the revision it replaced is that one too. If not, another device uploaded in between: save the replaced text as the other version.
-8. First sync of a vault: choose an existing Lichra vault in Drive or create one, stored as `Lichra/<vault name>`. If both sides have notes, show how many will be uploaded, downloaded and kept in two versions, and wait for the user to agree.
-9. Add **Sync now**, with the time of the last sync, and list what couldn't be synced with the reasons.
-10. Changing the vault or closing stops the sync before its next step. A batch being applied finishes first.
+3. Add an interface for the local side of sync, separate from `StorageAdapter` because the store never uses it. The desktop adapter implements it here, and the browser adapter in phase 8. It has two operations. One lists the vault's notes and folders with hashes of their bytes. The other applies a batch of changes. The adapter also reports renames made in Lichra, which go into the record at once, so they are still known after a restart. Bytes are copied exactly, so frontmatter, line endings and a byte order mark survive.
+4. On desktop, both run in the adapter's queue, and no network request does, so saving never waits for Drive. Saves do wait for the listing, so one Rust command hashes all the files, given the paths the adapter found, instead of one call per file. Download first, then apply the batch. Before each change, check that the file still has the hash the plan was made from, and leave it for the next sync if not. Leave a note with unsaved text too: once it is saved, the next sync sees that both sides changed and keeps both. Write through a temporary file, and delete through the OS trash.
+5. After a batch, the adapter compares the vault with what it knows, as it does after watcher events, and passes the differences to `applyOutsideChanges`. Don't rely on the watcher, which some vaults don't have. Two questions the store asks about outside changes must not come from a sync. If text was typed after the check in step 4, the typed text stays and Drive's becomes the other version, without asking which to keep. And renames that arrive by sync never offer to update links, because the user already answered that on the device where the rename was made.
+6. New module `src/lib/sync.ts` runs one sync at a time: read both sides, plan, transfer, apply, update the record. Record each item only after it is done on both sides.
+7. Before an upload, check that the Drive revision is the one in the plan. After it, check that the revision it replaced is that one too. If not, another device uploaded in between: save the replaced text as the other version. After moving a file to the Drive trash, check its revision the same way, and restore it if another device had changed it.
+8. Before each upload, write to the record what is about to be sent: the file's id, the revision it replaces, and the hash of the bytes. Clear it only after the check in step 7. A sync that finds such an entry looks for that upload in Drive and finishes step 7 before planning anything. Without this, two things go wrong when Lichra closes in the middle of an upload: the other device's replaced text is never noticed, and a note edited since then conflicts with its own upload.
+9. First sync of a vault: choose an existing Lichra vault in Drive or create one, stored as `Lichra/<vault name>`. If both sides have notes, show how many will be uploaded, downloaded and kept in two versions, and wait for the user to agree.
+10. Add **Sync now**, with the time of the last sync, and list what couldn't be synced with the reasons.
+11. Changing the vault or closing stops the sync before its next step. A batch being applied finishes first.
 
-**Files changed:** `src-tauri/src/drive.rs`, new `src-tauri/src/sync_record.rs`, `src-tauri/src/lib.rs`, `src/lib/drive.ts`, `src/lib/googleDesktop.ts`, `src/lib/sync.ts`, `src/lib/storage.ts`, `src/lib/storage-tauri.ts`, `src/App.tsx`, `src/sidebar/Sidebar.tsx`, `src/styles.css`.
+**Files changed:** `src-tauri/src/drive.rs`, new `src-tauri/src/sync_record.rs`, `src-tauri/src/vault.rs`, `src-tauri/src/lib.rs`, `src/lib/drive.ts`, `src/lib/googleDesktop.ts`, `src/lib/sync.ts`, `src/lib/notes.ts`, `src/lib/storage.ts`, `src/lib/storage-tauri.ts`, `src/App.tsx`, `src/sidebar/Sidebar.tsx`, `src/styles.css`.
 
-**Verify:** Rust tests that the command refuses any other address and a permanent delete. Tests with an in-memory Drive and the existing in-memory filesystem: a note edited between the plan and the write isn't overwritten; two devices uploading at once keep both texts; a sync stopped after each step completes on the next run; typing while a change arrives never loses text; a rename whose links were updated on the other device asks nothing; frontmatter and CRLF arrive unchanged. By hand with two devices and a real account: every row of the table, and a first sync with notes on both sides.
+**Verify:** Rust tests that the command refuses any other address and a permanent delete. Tests with an in-memory Drive and the existing in-memory filesystem: a note edited between the plan and the write isn't overwritten; two devices uploading at once keep both texts; a sync stopped after each step completes on the next run; typing while a change arrives never loses text and asks nothing; a synced rename asks nothing; an upload whose answer was lost, followed by an edit, makes no other version; frontmatter and CRLF arrive unchanged. A test with random sequences of create, edit, rename, move, delete and sync on three simulated devices, run through the real `sync.ts`. Syncs are interrupted at any step, answers from Drive are lost, listings are out of date, and notes are edited before the next sync: after every device has synced until nothing changes, all have the same notes, and no text that was present on a device when someone else's change arrived is gone, unless a user deleted or replaced it. By hand with two devices and a real account: every row of the table, and a first sync with notes on both sides.
 
-### Phase 5 - Sync automatically and offline
+### Phase 7 - Sync automatically and offline
 
 1. Sync when a vault opens, 10 seconds after the last save, every minute while Lichra is open, and when the connection comes back. A trigger during a sync causes one more afterwards.
 2. Add a **Sync this vault** switch, remembered per vault. While it is off, nothing is sent or received. Turning it on again syncs everything changed since, on both sides.
@@ -153,26 +200,23 @@ The design depends on behavior that Google's documentation doesn't settle. Test 
 
 **Verify:** tests with fake timers for each trigger, for one sync at a time, for the growing delay, and that nothing is sent while the switch is off. By hand: turn off the network, edit, rename and delete on both devices, restart both, reconnect, and check that they end up the same. In a release build, because a dev build is slower: with 2,000 notes, a sync with nothing to do doesn't make typing lag.
 
-### Phase 6 - Browser sync and the website
+### Phase 8 - Browser sync
 
-Starts when desktop sync is finished. Phase 1 must have shown that both apps see each other's files.
+Starts when desktop sync is finished.
 
 1. **Keep files exact.** Today IndexedDB holds only a note's text. Store the whole file, so that frontmatter, line endings and a byte order mark survive an edit in the browser. Use the rules desktop uses, in `src/lib/frontmatter.ts`. This needs a new database version that takes existing notes over unchanged.
-2. **Notice changes from elsewhere.** The browser adapter remembers each note's text as last read or written, and a save checks it in the same transaction, failing with `ChangedOutsideError` as on desktop. After a save, it tells other tabs, which read the changes and pass them to `applyOutsideChanges`. Without this, two tabs already overwrite each other's edits.
-3. **Local side of sync.** Implement the interface from phase 4 in the browser adapter. A batch and its hash checks are one transaction. Only one tab syncs at a time, using a [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API), and another takes over when it closes.
-4. **Sign-in.** Add **Connect Google Drive** as on desktop, using Google's sign-in library for web pages, loaded only when the user connects. Keep the token in memory only, never in storage. When it runs out, editing continues and the sidebar shows **Resume sync** with the number of changes waiting. The same happens after a reload.
-5. **Open without a connection.** Add a service worker that keeps the app's files, so the site opens offline after the first visit. A new version takes effect at the next launch, never in the middle of editing.
-6. **Protect notes that aren't uploaded.** Ask the browser for persistent storage when the user connects. If it refuses, say that the browser may clear the notes and that only uploaded ones are safe. Warn before closing a tab while a save is unfinished.
-7. **Website.** Buy the domain and choose the app's address before anyone uses it: browsers keep notes per address, so moving later leaves them behind. Host the build on Cloudflare as static files, with no Worker code. Add a homepage that describes Lichra and a privacy policy, which verification needs, and register the address with the web OAuth client.
-8. **Security headers.** Send a Content Security Policy as strict as the desktop one, plus only the Google addresses that sign-in and Drive need. A script that got into the page could use the token, so this and `drive.file` limit what it could do.
-9. Publish a new version of the site on purpose, not on every push to `main`.
+2. **Local side of sync.** Implement the interface from phase 6 in the browser adapter. A batch and its hash checks are one transaction. Only one tab syncs at a time, using a [Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API), and another takes over when it closes.
+3. **Sign-in.** Add **Connect Google Drive** as on desktop, using Google's sign-in library for web pages, loaded only when the user connects. Keep the token in memory only, never in storage. When it runs out, editing continues and the sidebar shows **Resume sync** with the number of changes waiting. The same happens after a reload.
+4. **Notes that aren't uploaded.** Once connected, the warning from phase 2 about notes existing only on this device covers only those not uploaded yet. Warn before closing a tab while a save is unfinished.
+5. **Verification.** Add a homepage that describes Lichra and a privacy policy, which verification needs, and register the site's address with the web OAuth client.
+6. **Security headers.** Allow only the Google addresses that sign-in and Drive need. A script that got into the page could use the token, so this and `drive.file` limit what it could do.
 
-**Files changed:** `src/lib/storage-indexeddb.ts`, new `src/lib/googleWeb.ts`, `src/App.tsx`, `src/sidebar/Sidebar.tsx`, `src/styles.css`, a service worker, the homepage and privacy policy, and the Cloudflare settings and headers.
+**Files changed:** `src/lib/storage-indexeddb.ts`, new `src/lib/googleWeb.ts`, `src/App.tsx`, `src/sidebar/Sidebar.tsx`, `src/styles.css`, the homepage and privacy policy, and the Cloudflare headers.
 
-**Verify:** the browser adapter passes the phase 4 tests of the local side, and the random-sequence test from phase 3 runs with desktop and browser devices together. Tests that an old database opens with its notes unchanged, that a desktop note with frontmatter and CRLF keeps both after a browser edit, that two tabs editing one note lose nothing, and that only one of them syncs. By hand on the published site, because the headers and the service worker exist only there: connect, sync a vault with the desktop app both ways, let the token run out and resume, reload with the network off, and publish a new version while a note is open. Repeat the main steps in Chrome, Firefox and Safari.
+**Verify:** the browser adapter passes the phase 6 tests of the local side, and the random-sequence test from phase 6 runs with desktop and browser devices together. Tests that an old database opens with its notes unchanged, that a desktop note with frontmatter and CRLF keeps both after a browser edit, and that only one of two tabs syncs. By hand on the published site: connect, sync a vault with the desktop app both ways, and let the token run out and resume. Then do the plane trip from the top of this plan on an iPhone and an Android phone, with the PC running the desktop app. Repeat the main steps in Chrome, Firefox and Safari on a computer.
 
 ### With each phase
 
 - Update `docs/ux/current.ui` when the sidebar changes, and add the checks done by hand to `docs/manual-tests.md`.
-- Update `README.md` in phase 4, when sync first works. Its first paragraph says Lichra has no cloud or sync. Add browser sync and the site's address in phase 6.
+- Update `README.md` in phase 2 with the site's address and phones, in phase 6 when sync first works, and in phase 8 with browser sync. Its opening lists phones and sync as planned, so take each out of that sentence when it works.
 - Move the design above to `architecture.md` when v4 is finished, and add sync, Drive, the credential store and the website to its component map.
