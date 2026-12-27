@@ -18,7 +18,7 @@ A Blender-style free-form layout: the workspace beside the sidebar is divided in
 
 **Area types**: each area is a note pane, a live preview, or search results, switchable from its header.
 
-**Note pane**: has its own tab strip, a breadcrumb row, and an Edit/Preview toggle in that row. The toggle belongs to the pane, not to each tab, so a pane kept for reading stays in Preview when its note changes. A wikilink clicked in Preview mode opens in the same pane, still in Preview.
+**Note pane**: has its own tab strip, a breadcrumb row, and an Edit/Preview toggle in that row. The toggle belongs to the pane, not to each tab, so a pane kept for reading stays in Preview when its note changes. A wikilink clicked in Preview mode opens in the same pane, still in Preview. Following a wikilink, here or in the live preview, adds no tab; the pin button in the breadcrumb row adds one.
 
 **Live preview**: shows the note of the note pane that was last active in Edit mode, and has no tabs or toggle. Clicking inside it doesn't change which pane it follows. A wikilink clicked in it opens in the note pane it follows, which stays in Edit mode, and the live preview then shows that note.
 
@@ -45,7 +45,7 @@ A Blender-style free-form layout: the workspace beside the sidebar is divided in
 
 **Search results**: an area type that lists every match in the titles and text of a folder's notes, or of all notes, grouped by note. Clicking a match shows it in an editor area, and the list stays open, so an author can go through every mention of a character. The sidebar search shows only the first matches of each note, because it has little room. An area is preferred over a modal, which would cover the text. Reuse the matching in `src/lib/search.ts`.
 
-**Opened files**: a list in the sidebar of the notes open in any pane, each with the number of panes it is open in. Pinned notes and visit history are left out until missed.
+**Opened files**: a list in the sidebar of the notes open in any pane, each with the number of panes it is open in. A note counts as open in a pane if it has a tab there or is showing there without one. Pinned notes and visit history are left out until missed.
 
 **Focus mode**: a keyboard shortcut temporarily maximizes the active area to fill the window (like Blender's Ctrl+Space); a second press restores the tree. Implemented as a flag on the layout root; the tree itself is unchanged, so open tabs and editor state are preserved.
 

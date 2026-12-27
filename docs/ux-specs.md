@@ -1,88 +1,22 @@
 # UX wireframes
 
-## Main window
+The wireframes are in `docs/ux/`, written in [Cyanotype](https://github.com/eerieA/cyanotype), a text language for UI wireframes and flows.
 
-Below is wireframe panels structure (in Graphviz code).
+| File | Shows | Changes when |
+|---|---|---|
+| `docs/ux/current.ui` | Lichra as it is now | The app's layout or flows change, in the same commit |
+| `docs/ux/planned.ui` | A prototype of Lichra from v5 onwards | The plan changes, including when building a version shows that something should work differently |
 
-```graphviz
-digraph G {
-    node [shape=plaintext]
+`planned.ui` is a draft, not a specification. `docs/roadmap.md` describes the planned features and the reasons for them, so where the two disagree, follow the roadmap and correct the wireframe.
 
-    layout [
-        label=<
-        <TABLE BORDER="1" CELLBORDER="1" CELLSPACING="0">
-            <TR>
-                <TD ROWSPAN="3">Sidebar</TD>
-                <TD>Tabs Strip (Pane 1)</TD>
-                <TD>Tabs Strip (Pane 2)</TD>
-            </TR>
-            <TR>
-                <TD>Breadcrumb (Pane 1)</TD>
-                <TD>Breadcrumb (Pane 2)</TD>
-            </TR>
-            <TR>
-                <TD>
-                    Editor Area
-                    <BR/>
-                    Split View
-                </TD>
-                <TD>Editor Area</TD>
-            </TR>
-        </TABLE>
-        >
-    ];
-}
-```
+When a planned version is built, update `current.ui` to match the app, not the prototype. `planned.ui` then moves on to the next version.
 
-Text description on each of the panels in the above structure wireframe:
+The wireframes show what is on each screen and what leads where. They leave out colours, exact sizes and other visual styling.
 
-- Left column: sidebar and document stack ("pinned documents" or "document shorcut box")
-    - sidebar displays folder tree, and provides UI for file operations, context menus etc.
-    - document stack provides a means to quickly open some regularly visited files during a period (e.g. a week, a month), either as active note or an opened tab.
-- Center column: one editing pane, with tab strip, breadcrumb and editor area, and the editor area is splitted to two views that can display different parts of the same note.
-- Right column: another editing pane, with tab strip, breadcrumb and editor area as well, but demonstrate a state where the user does not make a split view for the same file.
+## Viewing a wireframe
 
+After `npm install`, compile it from the repo root and open the result in a browser:
 
-Below is the same wireframe, with details, with example data:
-
-```txt
-+----------------------------+-------------------------------------------------+--------------------------------+
-|  [placeholder...        ]  |  janitor.md | [overview.md] | manager.md        | factions.md | [overview.md]    |
-|                            +-------------------------------------------------+--------------------------------+
-| vault-root/                | /overview.md                                    | /overview.md                   |
-| ├──characters/             +-------------------------------------------------+--------------------------------+
-| │  ├──char-summ.md         | # Overview section 1                            |                                |
-| │  ├──main-char/           |                                                 | ...                            |
-| │  │  └──janitor.md        | [[95463a7b-60af-438f-81a3-a10f01f610d8]]        |                                |
-| │  └──sub-char/            |                                                 | # Overview section 13          |
-| │     └──manager.md        | # Title                                         |                                |
-| ├──overview.md             | dgfhngjmf test12                                | xxxxxxxxx                      |
-| ├──world/                  |                                                 |                                |
-| │  ├──faction-dynamics.md  | ## Sub section                                  | ...                            |
-| │  ├──factions.md          | This is a table                                 |                                |
-| │  └──technologies.md      | | Month    | Savings |                          | # Overview section 14          |
-| └──writing-rules.md        | | -------- | ------- |                          |                                |
-|                            | | January  | $250    |                          | ...                            |
-|                            | | February | $80     |                          | ...                            |
-|                            | | March    | $420    |                          | ...                            |
-|                            |                                                 | ...                            |
-|                            | # Overview section 2                            | ...                            |
-|                            | ...                                             | ...                            |
-|                            | ...                                             | ...                            |
-|                            | ...                                             | ...                            |
-|                            | ...                                             | ...                            |
-+----------------------------+-------------------------------------------------+ ...                            |
-| overview.md | pn1, pn2     | # Overview section 5                            | ...                            |
-| faction-dynamics.md        |                                                 | ...                            |
-| factions.md | pn2          | 47ifdgkfhk, oafkbhf                             | ...                            |
-| writing-rules.md           |                                                 | ...                            |
-|                            | # Title 5                                       | ...                            |
-|                            | dgfhngjmf test12                                | ...                            |
-|                            |                                                 | ...                            |
-|                            | ...                                             | ...                            |
-|                            |                                                 | ...                            |
-|                            | # Overview section 6                            | ...                            |
-|                            |                                                 | ...                            |
-|                            | ...                                             | ...                            |
-+----------------------------+-------------------------------------------------+--------------------------------+
+```bash
+npx cyanotype docs/ux/current.ui tmp/current.html
 ```

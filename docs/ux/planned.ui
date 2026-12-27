@@ -1,0 +1,272 @@
+# A prototype of Lichra from v5 onwards: the default layout, a layout split into three
+# note panes, and where a wikilink clicked in each kind of preview opens.
+# Compile from the repo root: npx cyanotype docs/ux/planned.ui tmp/planned.html
+
+screen "Default layout" frame:desktop {
+    columns {
+        column name:sidebar span:2 gap:12 padded {
+            search placeholder:"Search notes..."
+            column span:1 {
+                tree {
+                    treeitem "Projects" open {
+                        treeitem "Project One" closed
+                    }
+                    treeitem "Records" closed
+                    treeitem "Guidelines" open {
+                        treeitem "Brand Story"
+                        treeitem "Cost control" active
+                    }
+                }
+            }
+            divider
+            heading "Opened files" size:sm
+            row justify:space-between {
+                text "Cost control" size:sm
+                text "1 pane" size:sm
+            }
+            row justify:space-between {
+                text "Brand Story" size:sm
+                text "1 pane" size:sm
+            }
+            divider
+            row gap:8 fill {
+                button "+ Note"
+                button "+ Folder"
+            }
+            row justify:space-between align:center {
+                text "example-vault" size:sm
+                button "Change vault"
+            }
+        }
+        columns name:areas span:8 {
+            card padded gap:12 {
+                row gap:8 {
+                    tab "Cost control" active
+                    tab "Brand Story"
+                }
+                row justify:space-between align:center {
+                    text "/Guidelines/Cost control" size:sm
+                    row gap:8 align:center {
+                        chip "Edit" selected
+                        chip "Preview"
+                        select "Note pane"
+                    }
+                }
+                text "# Main Document Title"
+                text "Welcome to this **Markdown file example**."
+                text "## Related"
+                text "The budget is in [[Launch plan]]."
+            }
+            card padded gap:12 {
+                row justify:space-between align:center {
+                    text "Preview of Cost control" size:sm
+                    select "Live preview"
+                }
+                heading "Main Document Title" size:xl
+                text "Welcome to this Markdown file example."
+                heading "Related" size:lg
+                row gap:4 {
+                    text "The budget is in"
+                    link "Launch plan"
+                }
+            }
+        }
+    }
+}
+
+screen "Default layout, link followed" {
+    columns {
+        card padded gap:12 {
+            row gap:8 {
+                tab "Cost control"
+                tab "Brand Story"
+            }
+            row justify:space-between align:center {
+                row gap:8 align:center {
+                    text "/Projects/Project One/Launch plan" size:sm
+                    button "Pin"
+                }
+                row gap:8 align:center {
+                    chip "Edit" selected
+                    chip "Preview"
+                    select "Note pane"
+                }
+            }
+            text "# Launch plan"
+            text "The launch has **three** phases."
+        }
+        card padded gap:12 {
+            row justify:space-between align:center {
+                text "Preview of Launch plan" size:sm
+                select "Live preview"
+            }
+            heading "Launch plan" size:xl
+            text "The launch has three phases."
+        }
+    }
+}
+
+screen "Three note panes" frame:desktop {
+    columns {
+        column name:sidebar span:2 gap:12 padded {
+            search placeholder:"Search notes..."
+            column span:1 {
+                tree {
+                    treeitem "Projects" open {
+                        treeitem "Project One" closed
+                    }
+                    treeitem "Records" open {
+                        treeitem "September" open {
+                            treeitem "abc"
+                            treeitem "def"
+                            treeitem "hij"
+                            treeitem "klm"
+                        }
+                        treeitem "October" closed
+                        treeitem "README"
+                    }
+                    treeitem "Guidelines" open {
+                        treeitem "Brand Story"
+                        treeitem "Cost control" active
+                    }
+                }
+            }
+            divider
+            heading "Opened files" size:sm
+            row justify:space-between {
+                text "Cost control" size:sm
+                text "3 panes" size:sm
+            }
+            row justify:space-between {
+                text "hij" size:sm
+                text "2 panes" size:sm
+            }
+            row justify:space-between {
+                text "Brand Story" size:sm
+                text "1 pane" size:sm
+            }
+            divider
+            row gap:8 fill {
+                button "+ Note"
+                button "+ Folder"
+            }
+            row justify:space-between align:center {
+                text "example-vault" size:sm
+                button "Change vault"
+            }
+        }
+        column span:4 {
+            card span:3 padded gap:12 {
+                row gap:8 {
+                    tab "Cost control" active
+                    tab "hij"
+                    tab "Brand Story"
+                }
+                row justify:space-between align:center {
+                    text "/Guidelines/Cost control" size:sm
+                    row gap:8 align:center {
+                        chip "Edit" selected
+                        chip "Preview"
+                        select "Note pane"
+                    }
+                }
+                text "# Main Document Title"
+                text "Welcome to this **Markdown file example**."
+                text "## Text Formatting"
+                text "You can make text **bold**, *italic*, ***both***, or ~~strikethrough~~."
+            }
+            card span:2 padded gap:12 {
+                row gap:8 {
+                    tab "Cost control" active
+                }
+                row justify:space-between align:center {
+                    text "/Guidelines/Cost control" size:sm
+                    row gap:8 align:center {
+                        chip "Edit" selected
+                        chip "Preview"
+                        select "Note pane"
+                    }
+                }
+                text "## Related"
+                text "The budget is in [[Launch plan]]."
+            }
+        }
+        card name:reference span:4 padded gap:12 {
+            row gap:8 {
+                tab "Cost control" active
+                tab "hij"
+            }
+            row justify:space-between align:center {
+                text "/Guidelines/Cost control" size:sm
+                row gap:8 align:center {
+                    chip "Edit"
+                    chip "Preview" selected
+                    select "Note pane"
+                }
+            }
+            heading "Main Document Title" size:xl
+            text "Welcome to this Markdown file example."
+            heading "Text Formatting" size:lg
+            text "You can make text bold, italic, both, or strikethrough."
+            heading "Related" size:lg
+            row gap:4 {
+                text "The budget is in"
+                link "Launch plan"
+            }
+        }
+    }
+}
+
+screen "Reference pane, link followed" {
+    column gap:12 {
+        row gap:8 {
+            tab "Cost control"
+            tab "hij"
+        }
+        row justify:space-between align:center {
+            row gap:8 align:center {
+                text "/Projects/Project One/Launch plan" size:sm
+                button "Pin"
+            }
+            row gap:8 align:center {
+                chip "Edit"
+                chip "Preview" selected
+                select "Note pane"
+            }
+        }
+        heading "Launch plan" size:xl
+        text "The launch has three phases."
+    }
+}
+
+flow "Follow a wikilink in the live preview" {
+    stage {
+        step "Default layout" {
+            note "The live preview shows the note of the note pane last active in Edit mode. It has no tabs and no Edit/Preview toggle."
+            to "Default layout, link followed" from:"Launch plan" label:"Click the wikilink"
+        }
+    }
+    stage {
+        step "Default layout, link followed" part-of:"Default layout" into:areas {
+            note "The note opens in the pane the live preview follows, which stays in Edit mode."
+            note "Launch plan is open in one pane only. The live preview has no note of its own: it shows whatever the pane it follows shows."
+            note "As now, following a link adds no tab. Pin, in the breadcrumb row, adds one."
+            note "Opened files, in the sidebar, adds Launch plan with 1 pane: it lists every note showing in a pane or open as a tab."
+        }
+    }
+}
+
+flow "Follow a wikilink in a pane kept for reading" {
+    stage {
+        step "Three note panes" {
+            note "One note can be open in several panes, such as two parts of it to edit and a preview to read."
+            to "Reference pane, link followed" from:"Launch plan" label:"Click the wikilink"
+        }
+    }
+    stage {
+        step "Reference pane, link followed" part-of:"Three note panes" into:reference {
+            note "The note opens in the same pane, still in Preview. The other panes don't change."
+            note "Opened files, in the sidebar, adds Launch plan with 1 pane: it lists every note showing in a pane or open as a tab."
+        }
+    }
+}
