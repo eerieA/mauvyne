@@ -1,11 +1,11 @@
 # UX wireframes
 
-The wireframes are in `docs/ux/`, written in [Cyanotype](https://github.com/eerieA/cyanotype), a text language for UI wireframes and flows.
+The wireframes in this folder are written in [Cyanotype](https://github.com/eerieA/cyanotype), a text language for UI wireframes and flows.
 
 | File | Shows | Changes when |
 |---|---|---|
-| `docs/ux/current.ui` | Lichra as it is now | The app's layout or flows change, in the same commit |
-| `docs/ux/planned.ui` | A prototype of Lichra from v5 onwards | The plan changes, including when building a version shows that something should work differently |
+| `current.ui` | Lichra as it is now | The app's layout or flows change, in the same commit |
+| `planned.ui` | A prototype of Lichra from v5 onwards | The plan changes, including when building a version shows that something should work differently |
 
 `planned.ui` is a draft, not a specification. `docs/roadmap.md` describes the planned features and the reasons for them, so where the two disagree, follow the roadmap and correct the wireframe.
 
