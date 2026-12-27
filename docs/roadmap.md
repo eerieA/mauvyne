@@ -10,29 +10,42 @@ Ideas for later versions, none of them built. The version being worked on has it
 
 **Cross-device sync**: once a cloud or server adapter exists, sync comes from pointing multiple clients at the same backend.
 
-## v5: WYSIWYG Toggle
+## v5: Multi-pane Layout
 
-**WYSIWYG toggle (v1)**: replace the side-by-side editor/preview layout with a single pane that renders Markdown inline using CodeMirror's decoration API (headings, bold, italic, links rendered visually; raw syntax hidden). A toggle switches to raw Markdown mode. Scope for v1: headings, bold, italic, inline code, links. Tables and fenced code blocks remain as raw Markdown with syntax highlighting.
-
-**WYSIWYG toggle (v2, future)**: add explicit trigger strings for the remaining constructs. For example, typing `---` at the end of a table row and pressing Enter triggers an inline table render for the current session; on next file open the table renders automatically. Consistent with the `[[` wikilink pattern.
-
-## v6: Multi-pane Layout
-
-A Blender-style free-form layout: the workspace is divided into *areas* that can be split, joined, and resized. The whole layout lives inside one window and is plain HTML/CSS/SolidJS in the webview; Tauri has no involvement.
+A Blender-style free-form layout: the workspace beside the sidebar is divided into *areas* that can be split, joined, and resized. The whole layout lives inside one window and is plain HTML/CSS/SolidJS in the webview; Tauri has no involvement.
 
 **Layout as a split tree**: each inner node is a split (`horizontal | vertical`, ratio) and each leaf is an area. Splitting an area replaces its leaf with a split node holding two areas; joining two neighbouring areas does the reverse. Dragging a border updates that split's ratio via a SolidJS signal; the tree is persisted to `lichra-prefs.json` on drag end and on every split/join.
 
-**Typed areas**: like Blender's editor-type dropdown, each area has a type, switchable from its header: editor, preview, file tree, document stack, backlinks. The v7 floating reference panel could later become an area type too.
+**Area types**: each area is a note pane, a live preview, or search results, switchable from its header.
 
-**Good default tree**: Lichra ships with a default layout (file tree | editor | preview), so writers who never touch the layout get a simple, fixed-feeling workspace.
+**Note pane**: has its own tab strip, a breadcrumb row, and an Edit/Preview toggle in that row. The toggle belongs to the pane, not to each tab, so a pane kept for reading stays in Preview when its note changes. A wikilink clicked in Preview mode opens in the same pane, still in Preview.
 
-**Per-area tab strips**: each editor area has its own tab strip (the v2 `TabStrip`, rendered once per editor area). Per-area tabs are preferred over a global strip because a note can only appear once in a global strip, which would prevent the same note from being open in two areas.
+**Live preview**: shows the note of the note pane that was last active in Edit mode, and has no tabs or toggle. Clicking inside it doesn't change which pane it follows. A wikilink clicked in it opens in the note pane it follows, which stays in Edit mode, and the live preview then shows that note.
+
+**Decision:** the live preview and a note pane in Preview mode are separate things.
+
+- **Why:** they answer different needs. The live preview shows what is being written. A note pane in Preview mode keeps a reference, such as a character sheet, in view while another note is edited.
+- **Alternatives:** with only the toggle, choosing another note would no longer update the preview beside the editor, as it does now. With only the live preview, a reference note could not stay in view.
+
+**Decision:** no floating reference panel.
+
+- **Why:** a note pane in Preview mode does the same job without covering the text.
+- **Consequences:** a reference can't be summoned without changing the layout. A command that opens a note in Preview beside the active pane would make it quick.
+- **Revisit when** splitting a pane to look something up proves too slow or disruptive.
+
+**Decision:** the sidebar is fixed, not an area type.
+
+- **Why:** it is simpler, and the file tree can't be lost by switching or joining areas.
+
+**Good default tree**: Lichra ships with a default layout (note pane | live preview, beside the sidebar), so writers who never touch the layout get a simple, fixed-feeling workspace.
+
+**Per-pane tab strips**: each note pane renders the existing `TabStrip`. Per-pane tabs are preferred over a global strip because a note can only appear once in a global strip, which would prevent the same note from being open in two panes.
 
 **Same note in two areas**: both areas edit one document: each `EditorView` has its own `EditorState` (own cursor, selection, and scroll), and document changes are mirrored between them via transactions tagged with a sync annotation (CodeMirror's split-view pattern). Undo history lives in one of them. This replaces the earlier "intra-pane split view": splitting an editor area and showing the same note in both halves gives the same result.
 
 **Search results**: an area type that lists every match in the titles and text of a folder's notes, or of all notes, grouped by note. Clicking a match shows it in an editor area, and the list stays open, so an author can go through every mention of a character. The sidebar search shows only the first matches of each note, because it has little room. An area is preferred over a modal, which would cover the text. Reuse the matching in `src/lib/search.ts`.
 
-**Document stack**: an area type that surfaces frequently visited notes for the current working period. Notes can be manually pinned; the list also auto-populates from recent visit history. Each entry shows which areas the note is currently open in. New data structure: a persisted ordered list of note references, stored alongside the existing prefs.
+**Opened files**: a list in the sidebar of the notes open in any pane, each with the number of panes it is open in. Pinned notes and visit history are left out until missed.
 
 **Focus mode**: a keyboard shortcut temporarily maximizes the active area to fill the window (like Blender's Ctrl+Space); a second press restores the tree. Implemented as a flag on the layout root; the tree itself is unchanged, so open tabs and editor state are preserved.
 
@@ -47,15 +60,24 @@ A Blender-style free-form layout: the workspace is divided into *areas* that can
 
 (Generated notes without diagrams, in headless Edge on one Windows PC.) Several previews updating at once could change that, so measure again with this layout. If large notes are slow, first try updating only the parts of the preview that changed, because that reduces the larger cost. A worker also needs a copy of each note and its link data, and Mermaid has to stay on the main thread.
 
-**State model changes from v2:** `openTabIds: string[]` and `currentId: string` in `App.tsx` become a persisted layout tree whose editor leaves hold `{ tabIds: string[], currentId: string }`, plus the id of the active area. The `EditorState` cache key in `Editor.tsx` changes from `noteId` to `(areaId, noteId)`.
+**State model changes:** `openTabIds: string[]` and `currentId: string` in `App.tsx` become a layout tree whose note pane leaves hold `{ tabIds: string[], currentId: string, mode: 'edit' | 'preview' }`, plus the id of the active area. Note ids are assigned when the vault loads, so the saved tree has to name notes by path. The rendered HTML, now one signal for the whole workspace, becomes one per area that shows a preview. The `EditorState` cache key in `Editor.tsx` changes from `noteId` to `(areaId, noteId)`.
 
 **Out of scope:** tearing areas off into separate OS windows. Each Tauri window is a separate webview, so open notes and unsaved edits would have to be synced between them.
 
 **Tech stack note:** a split tree in SolidJS is modest in size, so no layout library is needed (docking libraries target IDE-style tab docking rather than Blender-style split/join). Multiple simultaneous `EditorView` instances are lightweight enough for prose-sized notes; the existing debounce and large-note threshold already handle multiple concurrent renders.
 
-## v7: Floating Reference Panel
+## v6: WYSIWYG Mode
 
-**Floating read-only reference panel**: a draggable overlay panel showing the read-only preview of a chosen note. Summoned via a keyboard shortcut, dismissed the same way or via a close button. The user picks which note to display via a small search input inside the panel. Intended for writers who need to reference a character sheet, world-building doc, or spec while actively editing another note. Implemented as a positioned `<div>` over the workspace containing the existing `Preview` component, independent of the pane split layout.
+Optional: build it only if writing with the syntax visible still bothers after v5.
+
+**Decision:** WYSIWYG comes after the multi-pane layout, as a third mode of the note pane's toggle.
+
+- **Why:** a preview beside the editor covers seeing the result, at much less cost. It doesn't cover typing in formatted text, so WYSIWYG is kept.
+- **Alternatives:** building it first, in place of the side-by-side layout, would remove a layout that v5 has as its default.
+
+**First step**: a mode that renders Markdown inline using CodeMirror's decoration API (headings, bold, italic, links rendered visually; raw syntax hidden). Scope: headings, bold, italic, inline code, links. Tables and fenced code blocks remain as raw Markdown with syntax highlighting.
+
+**Later step**: add explicit trigger strings for the remaining constructs. For example, typing `---` at the end of a table row and pressing Enter triggers an inline table render for the current session; on next file open the table renders automatically. Consistent with the `[[` wikilink pattern.
 
 ## v8: Light Theme & Theming
 
