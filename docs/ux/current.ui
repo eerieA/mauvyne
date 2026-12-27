@@ -1,0 +1,153 @@
+# Lichra's main window, and the two parts of it that change: the sidebar while
+# searching, and the find panel under the editor.
+# Compile from the repo root: npx cyanotype docs/ux/current.ui tmp/current.html
+
+screen "Main window" frame:desktop {
+    columns {
+        column name:sidebar span:2 gap:12 padded {
+            search placeholder:"Search notes..." name:searchbox
+            column span:1 {
+                tree {
+                    treeitem "Projects" open {
+                        treeitem "Project One" closed
+                    }
+                    treeitem "Records" open {
+                        treeitem "September" open {
+                            treeitem "abc"
+                            treeitem "def"
+                            treeitem "hij"
+                            treeitem "klm"
+                        }
+                        treeitem "October" closed
+                        treeitem "README"
+                    }
+                    treeitem "Guidelines" open {
+                        treeitem "Brand Story"
+                        treeitem "Cost control" active
+                    }
+                }
+            }
+            row gap:8 fill {
+                button "+ Note"
+                button "+ Folder"
+            }
+            row justify:space-between align:center {
+                text "example-vault" size:sm
+                button "Change vault"
+            }
+        }
+        column name:editor span:4 gap:12 padded {
+            row gap:8 {
+                tab "Cost control" active
+                tab "hij"
+            }
+            text "/Guidelines/Cost control" size:sm
+            text "# Main Document Title"
+            text "Welcome to this **Markdown file example**. Markdown is a lightweight plain-text format that converts easily to HTML."
+            text "## Text Formatting"
+            text "You can make text **bold**, *italic*, ***both***, or ~~strikethrough~~. You can also include `inline code` inside a sentence."
+            text "> This is a blockquote. It is great for callouts, notes, or quotes."
+            text "---"
+            text "## Lists & Tasks"
+            text "### Unordered List"
+            column {
+                text "* First item"
+                text "* Second item"
+                text "  * Indented sub-item"
+            }
+            text "### Ordered List"
+            column {
+                text "1. First step"
+                text "2. Second step"
+                text "3. Third step"
+            }
+        }
+        column name:preview span:4 gap:12 padded {
+            heading "Main Document Title" size:xl
+            text "Welcome to this Markdown file example. Markdown is a lightweight plain-text format that converts easily to HTML."
+            heading "Text Formatting" size:lg
+            text "You can make text bold, italic, both, or strikethrough. You can also include inline code inside a sentence."
+            column pad:12 {
+                text "This is a blockquote. It is great for callouts, notes, or quotes."
+            }
+            divider
+            heading "Lists & Tasks" size:lg
+            heading "Unordered List" size:md
+            column {
+                text "• First item"
+                text "• Second item"
+                column pad:12 {
+                    text "◦ Indented sub-item"
+                }
+            }
+            heading "Ordered List" size:md
+            column {
+                text "1. First step"
+                text "2. Second step"
+                text "3. Third step"
+            }
+        }
+    }
+}
+
+screen "Search results" {
+    column gap:12 padded {
+        search value:"some words" name:searchbox
+        row gap:8 align:center {
+            text "in Projects" size:sm
+            button "×"
+        }
+        listitem "file1" {
+            text "/Projects" size:sm
+            text "...me segment that contains some words and others..."
+        }
+        row gap:8 fill {
+            button "+ Note"
+            button "+ Folder"
+        }
+        row justify:space-between align:center {
+            text "example-vault" size:sm
+            button "Change vault"
+        }
+    }
+}
+
+screen "Find panel" {
+    column gap:8 padded {
+        row gap:8 align:center {
+            input placeholder:"Find"
+            button "next"
+            button "previous"
+            button "all"
+            checkbox "match case" checked
+            button "×"
+        }
+        row gap:16 {
+            checkbox "regexp" checked
+            checkbox "by word" checked
+        }
+        row gap:8 {
+            input placeholder:"Replace"
+            button "replace"
+            button "replace all"
+        }
+    }
+}
+
+flow "Search the vault, find in a note" {
+    stage {
+        step "Main window" {
+            to "Search results" from:searchbox label:"Type a search term"
+            to "Find panel" from:editor label:"Press Ctrl+F"
+        }
+    }
+    stage {
+        step "Search results" part-of:"Main window" into:sidebar {
+            note "The line under the search box shows only after Search in folder, in a folder's context menu. Its × widens the search to all notes."
+            to "Main window" from:searchbox into:sidebar label:"Delete the search term"
+        }
+        step "Find panel" part-of:"Main window" into:editor {
+            to "Main window" from:"×" into:editor label:"Click ×, or press Esc"
+        }
+    }
+}
