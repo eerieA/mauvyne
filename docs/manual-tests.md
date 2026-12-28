@@ -131,7 +131,7 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 
 Use a scratch vault, and a text editor that shows line endings (e.g. VS Code).
 
-- Create a note and type in it. Verify the file holds exactly the text you typed, and that no `_lichra.json` or `.mauvyne-tmp` file is in the vault.
+- Create a note and type in it. Verify the file holds exactly the text you typed, and that no `.mauvyne-tmp` file is in the vault.
 - Close Mauvyne. In the file manager, rename one note, move another into a different folder, and create an empty folder. Start Mauvyne and verify all three show up.
 - Create `Tagged.md` in VS Code with CRLF line endings, starting with a frontmatter block that has `id`, `title`, `updatedAt` and `tags`. Restart Mauvyne and verify the note is titled `Tagged` and the editor shows only the text below the block. Edit the note and verify the block and the CRLF line endings are unchanged on disk.
 - With Mauvyne open, create `Taken.md` in the file manager and wait until it shows in the sidebar, then rename another note to `taken` in Mauvyne. Verify a warning says the title is taken, and both files are unchanged.

@@ -356,8 +356,7 @@ describe('Tauri adapter scan', () => {
     expect(notes).toHaveLength(1)
   })
 
-  it('takes the title from the file name and the time from the file, not from frontmatter or an old index', async () => {
-    await fs.writeTextFile('/vault/_lichra.json', '{ broken')
+  it('takes the title from the file name and the time from the file, not from frontmatter', async () => {
     await fs.writeTextFile('/vault/Real.md', '---\nid: x\ntitle: Fake\nupdatedAt: 7\n---\r\nbody\r\nmore')
 
     const { notes } = await createTauriAdapter('/vault').loadAll()
