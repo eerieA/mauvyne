@@ -1,4 +1,4 @@
-// Lichra shows and edits only a note's body. A frontmatter block at the top of a file belongs
+// Mauvyne shows and edits only a note's body. A frontmatter block at the top of a file belongs
 // to the user and their other tools, so it is kept exactly as it is in the file.
 
 const FRONTMATTER = /^---\r?\n(?:[\s\S]*?\r?\n)?---[ \t]*(?:\r?\n|$)/

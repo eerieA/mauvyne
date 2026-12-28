@@ -31,7 +31,7 @@ export function nameProblem(name: string): string | null {
   const breaksLinks = name.match(/[#[\]]/)
   if (breaksLinks) return `A name can't contain ${breaksLinks[0]}, because links to it would break`
   if (/[. ]$/.test(name)) return "A name can't end with a dot or a space"
-  if (name.startsWith('.')) return "A name can't start with a dot, because Lichra skips hidden files"
+  if (name.startsWith('.')) return "A name can't start with a dot, because Mauvyne skips hidden files"
   if (RESERVED_NAME.test(name)) return 'Windows reserves this name'
   return null
 }
@@ -41,7 +41,7 @@ export function isSkippedFile(name: string): boolean {
   return name.startsWith('.')
 }
 
-// Folders other tools keep their own files in. Lichra never shows them.
+// Folders other tools keep their own files in. Mauvyne never shows them.
 export function isSkippedFolder(name: string): boolean {
   return name.startsWith('.') || name.toLowerCase() === 'node_modules'
 }

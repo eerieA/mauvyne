@@ -45,10 +45,10 @@ async function openFolder(path: string): Promise<OpenVault> {
   const adapter = createTauriAdapter(path)
   const store = createNotesStore(adapter)
   const stopWatching = await adapter
-    .watch(store.applyOutsideChanges, (e) => store.reportError('Could not read changes made outside Lichra', e))
+    .watch(store.applyOutsideChanges, (e) => store.reportError('Could not read changes made outside Mauvyne', e))
     .catch((e) => {
       // The vault is still usable, e.g. on a network drive that can't be watched
-      store.reportError('Changes made outside Lichra will not show until it restarts', e)
+      store.reportError('Changes made outside Mauvyne will not show until it restarts', e)
       return () => {}
     })
   try {
@@ -60,11 +60,11 @@ async function openFolder(path: string): Promise<OpenVault> {
   return { store, path, stopWatching }
 }
 
-// Which outside renames led to the question, or '' if it came from a change in Lichra.
+// Which outside renames led to the question, or '' if it came from a change in Mauvyne.
 function movesText({ moves }: LinkPrompt): string {
   if (moves.length === 0) return ''
-  if (moves.length === 1) return `"${moves[0].from}" was renamed to "${moves[0].to}" outside Lichra. `
-  return `${moves.length} notes were renamed or moved outside Lichra. `
+  if (moves.length === 1) return `"${moves[0].from}" was renamed to "${moves[0].to}" outside Mauvyne. `
+  return `${moves.length} notes were renamed or moved outside Mauvyne. `
 }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -221,7 +221,7 @@ export default function App() {
         <div class="modal-backdrop">
           <div class="modal" role="alertdialog" aria-labelledby="version-prompt-title">
             <p id="version-prompt-title">Which version of "{prompt().title}" do you want to keep?</p>
-            <p class="modal-detail">It was changed outside Lichra while it had unsaved changes here. The version you don't keep is lost.</p>
+            <p class="modal-detail">It was changed outside Mauvyne while it had unsaved changes here. The version you don't keep is lost.</p>
             <div class="modal-actions">
               <button onClick={() => prompt().useStored()}>Use the version on disk</button>
               <button onClick={() => prompt().keepMine()}>Keep my version</button>
@@ -317,12 +317,12 @@ function Workspace(props: WorkspaceProps) {
     if (found) store.navigateToNote(found.id)
   }
 
-  // The page never follows a link itself, because that would replace Lichra
+  // The page never follows a link itself, because that would replace Mauvyne
   function followWebLink(e: MouseEvent) {
     const link = (e.target as Element).closest('a')
     if (!link) return
     e.preventDefault()
-    // As written, not resolved against Lichra's own address. Diagrams can use the older `xlink:href`.
+    // As written, not resolved against Mauvyne's own address. Diagrams can use the older `xlink:href`.
     const address = webAddress(link.getAttribute('href') ?? link.getAttribute('xlink:href') ?? '')
     if (address) openOutside(address).catch((e) => store.reportError('Could not open the link', e))
   }
@@ -366,7 +366,7 @@ function Workspace(props: WorkspaceProps) {
         <Show when={store.unreadable().length > 0}>
           <div class="notice unreadable" role="status">
             <div>
-              {store.unreadable().length} {store.unreadable().length === 1 ? 'item' : 'items'} in the vault can't be read, so Lichra leaves {store.unreadable().length === 1 ? 'it' : 'them'} alone:
+              {store.unreadable().length} {store.unreadable().length === 1 ? 'item' : 'items'} in the vault can't be read, so Mauvyne leaves {store.unreadable().length === 1 ? 'it' : 'them'} alone:
               <ul>
                 <For each={store.unreadable()}>{({ path, reason }) => <li>{path.slice(1)}: {reason}</li>}</For>
               </ul>

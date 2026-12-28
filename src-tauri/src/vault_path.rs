@@ -12,10 +12,10 @@ use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_fs::FsExt;
 
-const PREFS_FILE: &str = "lichra-prefs.json";
+const PREFS_FILE: &str = "mauvyne-prefs.json";
 const VAULT_KEY: &str = "vaultPath";
 // Must match CACHE_FOLDER in `src/lib/storage-tauri.ts`
-const CACHE_FOLDER: &str = ".lichra";
+const CACHE_FOLDER: &str = ".mauvyne";
 
 /// The vault from an earlier launch, now allowed, or None if there is none yet.
 #[tauri::command(async)]
@@ -30,7 +30,7 @@ pub fn saved_vault_path(app: tauri::AppHandle) -> Result<Option<PathBuf>, String
 /// Asks the user for a vault folder and allows it. None when the user cancels.
 #[tauri::command(async)]
 pub fn pick_vault_path(window: tauri::Window) -> Result<Option<PathBuf>, String> {
-  let dialog = window.dialog().file().set_title("Choose your Lichra vault folder");
+  let dialog = window.dialog().file().set_title("Choose your Mauvyne vault folder");
   #[cfg(any(windows, target_os = "macos"))]
   let dialog = dialog.set_parent(&window);
   let Some(picked) = dialog.blocking_pick_folder() else {
@@ -115,7 +115,7 @@ mod tests {
 
   #[test]
   fn tells_a_missing_vault_path_from_an_unreadable_one() {
-    let dir = std::env::temp_dir().join(format!("lichra-prefs-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("mauvyne-prefs-{}", std::process::id()));
     let file = dir.join("nested").join(PREFS_FILE);
     let vault = Path::new("/home/me/vault");
 

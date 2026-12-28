@@ -39,7 +39,7 @@ describe('IndexedDB adapter', () => {
       { id: 'e', title: 'None', content: 'e text', updatedAt: 5 },
     ]
     await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open('lichra', 1)
+      const request = indexedDB.open('mauvyne', 1)
       request.onupgradeneeded = () => {
         const notes = request.result.createObjectStore('notes', { keyPath: 'id' })
         for (const n of old) notes.put(n)

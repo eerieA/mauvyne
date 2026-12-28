@@ -116,7 +116,7 @@ const FolderNode: Component<NodeProps> = (props) => {
   function confirmLabel() {
     const n = hiddenFiles()
     if (n === 0) return 'Confirm delete?'
-    return `Confirm delete? Includes ${n} ${n === 1 ? 'file' : 'files'} Lichra doesn't show`
+    return `Confirm delete? Includes ${n} ${n === 1 ? 'file' : 'files'} Mauvyne doesn't show`
   }
 
   return (

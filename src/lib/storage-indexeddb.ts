@@ -1,7 +1,7 @@
 import type { Folder, Note, StorageAdapter } from './storage'
 import { folderIdsWithin } from './folderPaths'
 
-const DB_NAME = 'lichra'
+const DB_NAME = 'mauvyne'
 const DB_VERSION = 2
 
 function openDB(): Promise<IDBDatabase> {

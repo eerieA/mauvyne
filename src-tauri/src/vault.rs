@@ -79,7 +79,7 @@ mod tests {
 
   #[test]
   fn counts_nested_and_hidden_files_but_not_the_excepted_ones() {
-    let dir = std::env::temp_dir().join(format!("lichra-count-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("mauvyne-count-{}", std::process::id()));
     std::fs::create_dir_all(dir.join("sub/.git")).unwrap();
     std::fs::create_dir_all(dir.join("empty")).unwrap();
     for file in ["note.md", "photo.png", "sub/deep.md", "sub/.git/config"] {

@@ -1,4 +1,4 @@
-# Lichra - Manual Test Plan
+# Mauvyne - Manual Test Plan
 
 Run these in the Tauri desktop app after any significant change. Browser mode should be tested separately for the storage-agnostic cases.
 
@@ -14,9 +14,9 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 
 - Delete a root-level note. Verify it disappears from the sidebar and from disk, and is in the OS trash.
 - Delete a note inside a nested folder. Verify the folder remains.
-- Delete a folder that contains notes and subfolders. Verify the entire subtree is removed from disk, and that the OS trash holds the folder as one item. Restore it from there, restart Lichra, and verify everything in it is back.
-- Put an image and a `.git` folder holding one file into a folder. Right-click the folder and choose Delete. Verify the confirmation says it includes 2 files Lichra doesn't show. Press Escape or click away, and verify nothing was deleted.
-- On Windows, open Command Prompt (`cmd`, not PowerShell, whose `cd` doesn't hold the folder) and run `cd /d <folder>`, so that Windows can't move the folder. Then delete that folder in Lichra. Verify the banner shows an error, the folder and its notes come back in the sidebar, and they are all still on disk. Close Command Prompt, delete the folder again, and verify it goes to the trash.
+- Delete a folder that contains notes and subfolders. Verify the entire subtree is removed from disk, and that the OS trash holds the folder as one item. Restore it from there, restart Mauvyne, and verify everything in it is back.
+- Put an image and a `.git` folder holding one file into a folder. Right-click the folder and choose Delete. Verify the confirmation says it includes 2 files Mauvyne doesn't show. Press Escape or click away, and verify nothing was deleted.
+- On Windows, open Command Prompt (`cmd`, not PowerShell, whose `cd` doesn't hold the folder) and run `cd /d <folder>`, so that Windows can't move the folder. Then delete that folder in Mauvyne. Verify the banner shows an error, the folder and its notes come back in the sidebar, and they are all still on disk. Close Command Prompt, delete the folder again, and verify it goes to the trash.
 - Confirm the two-click confirmation is required for both note and folder deletion.
 
 ## 3. Note rename
@@ -101,20 +101,20 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 
 ## 13. Storage errors
 
-- In the file manager, mark a note's `.md` file read-only, then edit that note in Lichra. Verify a banner at the bottom names the note and the error within about a second, and that Dismiss hides it. Clear the read-only flag afterwards.
-- Close Lichra, rename the vault folder in the file manager, and start Lichra. Verify it shows "Could not open the vault" and creates no new folder. Restore the folder's name afterwards.
-- Close Lichra. In a scratch vault, deny yourself read access to one note (`icacls Note.md /deny "%USERNAME%:(R)"`), add a folder junction (`mklink /J Linked <folder>`), and save a note containing `é` as Windows-1252. Start Lichra. Verify the other notes open and a message lists all three with reasons, that Dismiss hides it, and that editing another note doesn't bring it back.
-- With Lichra open, restore access (`icacls Note.md /reset`) and edit the note in another program. Verify the note appears and the message now lists two.
+- In the file manager, mark a note's `.md` file read-only, then edit that note in Mauvyne. Verify a banner at the bottom names the note and the error within about a second, and that Dismiss hides it. Clear the read-only flag afterwards.
+- Close Mauvyne, rename the vault folder in the file manager, and start Mauvyne. Verify it shows "Could not open the vault" and creates no new folder. Restore the folder's name afterwards.
+- Close Mauvyne. In a scratch vault, deny yourself read access to one note (`icacls Note.md /deny "%USERNAME%:(R)"`), add a folder junction (`mklink /J Linked <folder>`), and save a note containing `é` as Windows-1252. Start Mauvyne. Verify the other notes open and a message lists all three with reasons, that Dismiss hides it, and that editing another note doesn't bring it back.
+- With Mauvyne open, restore access (`icacls Note.md /reset`) and edit the note in another program. Verify the note appears and the message now lists two.
 - On macOS or Linux, add relative and absolute symlinks to notes inside and outside the vault. Verify each is listed and none is replaced by a normal file.
 
 ## 14. Vault-only file access
 
-- Start Lichra with an existing vault. Verify notes and folders load, and that editing, creating, renaming and deleting notes and folders still work.
-- Close Lichra, move `%APPDATA%\dev.lichra.app\lichra-prefs.json` somewhere safe, and start Lichra. Pick a vault folder in the dialog. Verify it loads and a new note saves to disk. Close Lichra, start it again, and verify the same vault opens without the dialog. Put the original prefs file back afterwards.
-- With Lichra open (`npm run tauri dev`), run `await window.__TAURI_INTERNALS__.invoke('plugin:fs|exists', { path: 'C:\\Windows' })` in the dev tools console. Verify it prints `Uncaught forbidden path: C:\Windows, ...` (the console calls it uncaught because nothing catches the rejection). The same call with a path inside the vault prints `true`.
+- Start Mauvyne with an existing vault. Verify notes and folders load, and that editing, creating, renaming and deleting notes and folders still work.
+- Close Mauvyne, move `%APPDATA%\io.github.eeriea.mauvyne\mauvyne-prefs.json` somewhere safe, and start Mauvyne. Pick a vault folder in the dialog. Verify it loads and a new note saves to disk. Close Mauvyne, start it again, and verify the same vault opens without the dialog. Put the original prefs file back afterwards.
+- With Mauvyne open (`npm run tauri dev`), run `await window.__TAURI_INTERNALS__.invoke('plugin:fs|exists', { path: 'C:\\Windows' })` in the dev tools console. Verify it prints `Uncaught forbidden path: C:\Windows, ...` (the console calls it uncaught because nothing catches the rejection). The same call with a path inside the vault prints `true`.
 - In the same console, run `await window.__TAURI_INTERNALS__.invoke('remember_vault_path', { path: 'C:\\Windows' })`. Verify it is refused with "was not chosen as a vault".
-- Close Lichra, copy the prefs file somewhere safe, replace its text with `{`, and start Lichra. Verify it says the saved vault path can't be read, and that closing Lichra leaves the file as it is. Start it again, choose the vault, restart, and verify it opens without asking.
-- On macOS or Linux, open a vault and verify `.lichra/renames.json` appears in it. Close Lichra, rename a note that others link to, start Lichra, and verify it offers to update the links.
+- Close Mauvyne, copy the prefs file somewhere safe, replace its text with `{`, and start Mauvyne. Verify it says the saved vault path can't be read, and that closing Mauvyne leaves the file as it is. Start it again, choose the vault, restart, and verify it opens without asking.
+- On macOS or Linux, open a vault and verify `.mauvyne/renames.json` appears in it. Close Mauvyne, rename a note that others link to, start Mauvyne, and verify it offers to update the links.
 
 ## 15. Link updates after rename or creation
 
@@ -131,11 +131,11 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 
 Use a scratch vault, and a text editor that shows line endings (e.g. VS Code).
 
-- Create a note and type in it. Verify the file holds exactly the text you typed, and that no `_lichra.json` or `.lichra-tmp` file is in the vault.
-- Close Lichra. In the file manager, rename one note, move another into a different folder, and create an empty folder. Start Lichra and verify all three show up.
-- Create `Tagged.md` in VS Code with CRLF line endings, starting with a frontmatter block that has `id`, `title`, `updatedAt` and `tags`. Restart Lichra and verify the note is titled `Tagged` and the editor shows only the text below the block. Edit the note and verify the block and the CRLF line endings are unchanged on disk.
-- With Lichra open, create `Taken.md` in the file manager and wait until it shows in the sidebar, then rename another note to `taken` in Lichra. Verify a warning says the title is taken, and both files are unchanged.
-- Do the same with a folder: create one named `TakenFolder` outside Lichra, then try to rename a folder to it and to create a folder with that name. Verify both are refused.
+- Create a note and type in it. Verify the file holds exactly the text you typed, and that no `_lichra.json` or `.mauvyne-tmp` file is in the vault.
+- Close Mauvyne. In the file manager, rename one note, move another into a different folder, and create an empty folder. Start Mauvyne and verify all three show up.
+- Create `Tagged.md` in VS Code with CRLF line endings, starting with a frontmatter block that has `id`, `title`, `updatedAt` and `tags`. Restart Mauvyne and verify the note is titled `Tagged` and the editor shows only the text below the block. Edit the note and verify the block and the CRLF line endings are unchanged on disk.
+- With Mauvyne open, create `Taken.md` in the file manager and wait until it shows in the sidebar, then rename another note to `taken` in Mauvyne. Verify a warning says the title is taken, and both files are unchanged.
+- Do the same with a folder: create one named `TakenFolder` outside Mauvyne, then try to rename a folder to it and to create a folder with that name. Verify both are refused.
 - Rename the note `alpha` to `Alpha`, then a folder the same way. Verify the new case on disk and that no text is lost.
 - Select a folder, delete it, then click **+ Note**. Verify the note is created at the vault root.
 
@@ -146,10 +146,10 @@ Use two scratch vaults with different notes.
 - Verify the bottom of the sidebar shows the vault's folder name, and its full path on hover.
 - Open two notes in tabs, type in one, and click **Change vault** straight away. Pick the other vault. Verify its notes replace the old ones, no tabs are open, and the text you typed is in the first vault's file.
 - Edit, create, rename and delete a note in the new vault. Verify the changes are in that folder, and that nothing changed in the first vault.
-- Restart Lichra and verify it opens the second vault without the dialog.
+- Restart Mauvyne and verify it opens the second vault without the dialog.
 - Click **Change vault** and cancel the dialog, then again and pick the vault that is already open. Verify nothing changes and tabs stay open both times.
 - Mark a note's file read-only, edit that note, and change vault. Verify the banner says "Could not change vault" and names the note, and that your text is still in the editor. Clear the read-only flag, change vault again, and verify it works and the text was saved.
-- Close Lichra, rename the vault folder, and start Lichra. Verify the error screen has a **Choose a vault folder** button, and that picking the renamed folder opens it.
+- Close Mauvyne, rename the vault folder, and start Mauvyne. Verify the error screen has a **Choose a vault folder** button, and that picking the renamed folder opens it.
 - Run `npm run dev` and verify the browser shows no **Change vault**.
 
 ## 18. Closing the window
@@ -161,48 +161,48 @@ Desktop app, with a scratch vault.
 - Mark a note's file read-only, edit that note, and close the window. Verify a "Close without saving?" question names the note and the window stays open. Choose **Keep open** and verify your text is still there and you can type.
 - Clear the read-only flag and close the window. Verify it closes and the text was saved.
 - Repeat with the read-only flag, and choose **Close anyway**. Verify the window closes and the file is unchanged. Clear the flag afterwards.
-- Close the window while the "Could not open the vault" screen shows (rename the vault folder before starting Lichra). Verify it closes. Restore the folder's name afterwards.
+- Close the window while the "Could not open the vault" screen shows (rename the vault folder before starting Mauvyne). Verify it closes. Restore the folder's name afterwards.
 
-## 19. Changes made outside Lichra
+## 19. Changes made outside Mauvyne
 
-Desktop app, with a scratch vault open in Lichra and in VS Code side by side. Turn off auto-save in VS Code. Outside changes should show within about a second.
+Desktop app, with a scratch vault open in Mauvyne and in VS Code side by side. Turn off auto-save in VS Code. Outside changes should show within about a second.
 
-- Open a note in Lichra, change it in VS Code and save. Verify the editor and preview show the new text, and that you can keep typing in Lichra and it saves.
+- Open a note in Mauvyne, change it in VS Code and save. Verify the editor and preview show the new text, and that you can keep typing in Mauvyne and it saves.
 - Open a second note in a tab, switch back to the first, and change the second in VS Code. Switch to it and verify it shows the new text.
-- Type in Lichra for about ten seconds without stopping. Verify no text is lost, the cursor doesn't jump, and no question appears.
+- Type in Mauvyne for about ten seconds without stopping. Verify no text is lost, the cursor doesn't jump, and no question appears.
 - In the file manager, create a note, a folder with a note in it, and then delete them. Verify each shows up in the sidebar and goes again.
 - Rename a note in the file manager. Verify the sidebar shows it under the new name only.
-- Mark a note's file read-only and type in the note in Lichra, so the save fails. Clear the read-only flag, then change the note in VS Code and save. Verify Lichra asks which version to keep, that typing does nothing while it asks, and that VS Code's text is still in the file.
-- Choose **Keep my version**. Verify the file gets Lichra's text. Repeat, choose **Use the version on disk**, and verify the editor shows VS Code's text. Then type and verify it saves without asking.
+- Mark a note's file read-only and type in the note in Mauvyne, so the save fails. Clear the read-only flag, then change the note in VS Code and save. Verify Mauvyne asks which version to keep, that typing does nothing while it asks, and that VS Code's text is still in the file.
+- Choose **Keep my version**. Verify the file gets Mauvyne's text. Repeat, choose **Use the version on disk**, and verify the editor shows VS Code's text. Then type and verify it saves without asking.
 - Repeat, and close the window while the question shows (Alt+F4). Verify "Close without saving?" appears, and that **Keep open** goes back to the first question.
-- Make a note's save fail the same way, clear the flag, and delete the note's file in the file manager. Verify the note stays in Lichra with your text, and that typing in it writes the file again.
-- Change vault, then edit a note of the first vault in VS Code. Verify nothing changes in Lichra. Edit a note of the new vault and verify it shows.
+- Make a note's save fail the same way, clear the flag, and delete the note's file in the file manager. Verify the note stays in Mauvyne with your text, and that typing in it writes the file again.
+- Change vault, then edit a note of the first vault in VS Code. Verify nothing changes in Mauvyne. Edit a note of the new vault and verify it shows.
 
-## 20. Renames made outside Lichra
+## 20. Renames made outside Mauvyne
 
 Desktop app, with a scratch vault. Have a note `Hub` that links to `[[Plan]]`, `[[Work/Notes]]` and `[[Move]]`, and those three notes with different text in each.
 
-- With `Plan` open in a tab, rename its file to `Goals` in the file manager. Verify the tab stays open under the new name and Lichra asks `"Plan" was renamed to "Goals" outside Lichra. Update 1 link in 1 note?`. Verify typing and Enter do nothing while it asks.
+- With `Plan` open in a tab, rename its file to `Goals` in the file manager. Verify the tab stays open under the new name and Mauvyne asks `"Plan" was renamed to "Goals" outside Mauvyne. Update 1 link in 1 note?`. Verify typing and Enter do nothing while it asks.
 - Choose **Update**. Verify `Hub` links to `[[Goals]]`, in the editor and in the file.
 - Check that `Hub` has the link with its folder, `[[Work/Notes]]`. Rename the folder `Work` in the file manager and leave the question open. Verify it counts every note in the folder as moved, but only 1 link. Then move `Move` into another folder and give it a new name there. Verify the question ends up with one more note and 2 links, and that **Update** fixes both links. (With the same name, `[[Move]]` still finds the note, so the count stays at 1 link.)
 - Change that link to a bare `[[Notes]]` and rename the folder again. Verify no question appears and the link still works, because it doesn't name the folder.
 - Rename a note that nothing links to. Verify no question appears.
 - Rename a linked note and choose **Leave them**. Verify `Hub` is unchanged and the link shows as missing. Rename the file back and verify the link works again.
-- Close Lichra, rename a linked note and move another into a different folder, and start Lichra. Verify it asks about both, and that **Update** fixes the links. Restart and verify it doesn't ask again.
-- Type some text into a linked note in Lichra, without renaming it, and close the window straight away. Rename the note's file and start Lichra. Verify it still asks.
-- Rename a linked note in Lichra and close the window while the question is open. Rename the note's file and start Lichra. Verify it doesn't ask, because the links already didn't find the note.
-- Close Lichra, rename a linked note and also change its text, and start Lichra. Verify it doesn't ask, and the link shows as missing.
-- Close Lichra, delete the `.lichra` folder, and start Lichra. Verify all notes load, no question appears, and the folder is made again.
-- Rename a linked note inside Lichra. Verify the question has no "outside Lichra" text, and that **Update** still works.
+- Close Mauvyne, rename a linked note and move another into a different folder, and start Mauvyne. Verify it asks about both, and that **Update** fixes the links. Restart and verify it doesn't ask again.
+- Type some text into a linked note in Mauvyne, without renaming it, and close the window straight away. Rename the note's file and start Mauvyne. Verify it still asks.
+- Rename a linked note in Mauvyne and close the window while the question is open. Rename the note's file and start Mauvyne. Verify it doesn't ask, because the links already didn't find the note.
+- Close Mauvyne, rename a linked note and also change its text, and start Mauvyne. Verify it doesn't ask, and the link shows as missing.
+- Close Mauvyne, delete the `.mauvyne` folder, and start Mauvyne. Verify all notes load, no question appears, and the folder is made again.
+- Rename a linked note inside Mauvyne. Verify the question has no "outside Mauvyne" text, and that **Update** still works.
 
 ## 21. Web links
 
 - In a note, write `[site](https://example.com)`, `www.example.com`, `Plan.md` and `[file](Other.md)`. Verify the first and last are links and the other two are plain text.
-- Type some text and click the first link straight away. Verify it opens in the default browser, and Lichra still shows the note with the text, which is saved in the file. Repeat with a middle click.
+- Type some text and click the first link straight away. Verify it opens in the default browser, and Mauvyne still shows the note with the text, which is saved in the file. Repeat with a middle click.
 - Click the last link. Verify nothing happens.
 - Write `<me@example.com>` and click it. Verify the mail app opens, or the system asks which one to use.
 - Draw a Mermaid flowchart with `click A "https://example.com"` and click that box. Verify the browser opens it.
-- With `npm run tauri dev`, run `location.href = 'https://example.com'` in the dev tools console. Verify Lichra stays.
+- With `npm run tauri dev`, run `location.href = 'https://example.com'` in the dev tools console. Verify Mauvyne stays.
 - With `npm run dev` in a browser, click the first link. Verify it opens in a new tab.
 
 ## 22. Search

@@ -457,7 +457,7 @@ describe('clicking a link in the preview', () => {
     return event.defaultPrevented
   }
 
-  it('opens a web link outside Lichra, also on a middle click', async () => {
+  it('opens a web link outside Mauvyne, also on a middle click', async () => {
     tauri.content = '[site](https://example.com/a) and me@example.com'
     await start()
     expect(await click('https://example.com/a')).toBe(true)
@@ -537,7 +537,7 @@ describe('watching the vault', () => {
   it('opens a vault that cannot be watched, and says so', async () => {
     tauri.watchFails = true
     await start()
-    expect(banner()).toBe('Changes made outside Lichra will not show until it restarts: not supported')
+    expect(banner()).toBe('Changes made outside Mauvyne will not show until it restarts: not supported')
   })
 
   it.each([
@@ -568,7 +568,7 @@ describe('the link question after an outside rename', () => {
     expect(blocked()).toBe(false)
     apply({ ...outside, movedNotes: [{ id: 'p', from: 'Plan', title: 'Goals', folderId: null }] })
 
-    expect(text()).toContain('"Plan" was renamed to "Goals" outside Lichra. Update 1 link in 1 note?')
+    expect(text()).toContain('"Plan" was renamed to "Goals" outside Mauvyne. Update 1 link in 1 note?')
     expect(blocked()).toBe(true)
     button('Update')!.click()
     expect(blocked()).toBe(false)

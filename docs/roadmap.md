@@ -1,6 +1,6 @@
-# Lichra: Roadmap
+# Mauvyne: Roadmap
 
-Ideas for later versions, none of them built. The version being worked on has its steps and status in [implementation-plan.md](engineering/implementation-plan.md), and [architecture.md](engineering/architecture.md) describes how Lichra works now. When a version ships, move any design worth keeping to `architecture.md` and remove its section here.
+Ideas for later versions, none of them built. The version being worked on has its steps and status in [implementation-plan.md](engineering/implementation-plan.md), and [architecture.md](engineering/architecture.md) describes how Mauvyne works now. When a version ships, move any design worth keeping to `architecture.md` and remove its section here.
 
 ## v4: Phones and Cloud Sync
 
@@ -12,11 +12,11 @@ Users can write on a phone or tablet, in browser mode on an official website, an
 - **Other cloud storage**, such as S3.
 - **Staying signed in in a browser**, which needs a small server.
 - **Sharing a vault with other people**, which needs permissions and a way to merge edits to the same note.
-- **Fewer copies after a rename.** Updating links changes many notes, and each one also edited on another device ends up in two versions. When updated links are the only change on one side, Lichra could keep the other side's text and update the links in it, with no copy.
+- **Fewer copies after a rename.** Updating links changes many notes, and each one also edited on another device ends up in two versions. When updated links are the only change on one side, Mauvyne could keep the other side's text and update the links in it, with no copy.
 
 ## v5: Images
 
-Show a vault's images in the preview, on every device. Character and place notes often include art, and Lichra shows no images from the vault yet. This comes before the multi-pane layout because there is no way to see the art in Lichra now, while several notes can already be read one after another.
+Show a vault's images in the preview, on every device. Character and place notes often include art, and Mauvyne shows no images from the vault yet. This comes before the multi-pane layout because there is no way to see the art in Mauvyne now, while several notes can already be read one after another.
 
 1. **Desktop:** show images that a note refers to with `![](path)` or Obsidian's `![[image.png]]`, from the vault folder only.
 2. **Sync:** upload and download image files too. When both sides changed an image, keep both, as with notes.
@@ -28,7 +28,7 @@ Show a vault's images in the preview, on every device. Character and place notes
 
 A Blender-style free-form layout: the workspace beside the sidebar is divided into *areas* that can be split, joined, and resized. The whole layout lives inside one window and is plain HTML/CSS/SolidJS in the webview; Tauri has no involvement.
 
-**Layout as a split tree**: each inner node is a split (`horizontal | vertical`, ratio) and each leaf is an area. Splitting an area replaces its leaf with a split node holding two areas; joining two neighbouring areas does the reverse. Dragging a border updates that split's ratio via a SolidJS signal; the tree is persisted to `lichra-prefs.json` on drag end and on every split/join.
+**Layout as a split tree**: each inner node is a split (`horizontal | vertical`, ratio) and each leaf is an area. Splitting an area replaces its leaf with a split node holding two areas; joining two neighbouring areas does the reverse. Dragging a border updates that split's ratio via a SolidJS signal; the tree is persisted to `mauvyne-prefs.json` on drag end and on every split/join.
 
 **Area types**: each area is a note pane, a live preview, or search results, switchable from its header.
 
@@ -53,7 +53,7 @@ A Blender-style free-form layout: the workspace beside the sidebar is divided in
 
 **Narrow screens**: a phone keeps v4's layout, which shows the sidebar, the editor or the preview one at a time, and has no areas. The saved tree is left as it is, so a window made narrow and wide again gets its layout back.
 
-**Good default tree**: Lichra ships with a default layout (note pane | live preview, beside the sidebar), so writers who never touch the layout get a simple, fixed-feeling workspace.
+**Good default tree**: Mauvyne ships with a default layout (note pane | live preview, beside the sidebar), so writers who never touch the layout get a simple, fixed-feeling workspace.
 
 **Per-pane tab strips**: each note pane renders the existing `TabStrip`. Per-pane tabs are preferred over a global strip because a note can only appear once in a global strip, which would prevent the same note from being open in two panes.
 
@@ -97,6 +97,6 @@ Optional: build it only if writing with the syntax visible still bothers after v
 
 ## v8: Light Theme & Theming
 
-**Light theme**: add a light colour scheme as an alternative to the current dark theme. Controlled by a toggle in settings, persisted in `lichra-prefs.json`. Implemented via CSS custom properties (`--color-bg`, `--color-text`, etc.) replacing all hardcoded colour values throughout `src/styles.css`.
+**Light theme**: add a light colour scheme as an alternative to the current dark theme. Controlled by a toggle in settings, persisted in `mauvyne-prefs.json`. Implemented via CSS custom properties (`--color-bg`, `--color-text`, etc.) replacing all hardcoded colour values throughout `src/styles.css`.
 
 **Pre-requisite:** before implementing, migrate SVG icon imports from `<img src={url}>` to inline SolidJS components using `vite-plugin-solid-svg`. This restores `currentColor` support so icons respond to CSS theme variables. See `docs/engineering/tech-debt.md` for the migration details.

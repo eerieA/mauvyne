@@ -1,4 +1,4 @@
-//! Keeps the window on Lichra. A page that replaced it would drop unsaved text.
+//! Keeps the window on Mauvyne. A page that replaced it would drop unsaved text.
 
 use tauri::{
   plugin::{Builder, TauriPlugin},
@@ -10,7 +10,7 @@ const APP_URL: &str = "http://tauri.localhost";
 #[cfg(not(windows))]
 const APP_URL: &str = "tauri://localhost";
 
-/// Refuses to load anything but Lichra in its window. The preview opens web links in the browser,
+/// Refuses to load anything but Mauvyne in its window. The preview opens web links in the browser,
 /// so this only stops what gets past it. New windows need no rule: Tauri opens none by default.
 pub fn stay_on_app() -> TauriPlugin<Wry> {
   Builder::new("stay-on-app")
@@ -33,7 +33,7 @@ mod tests {
   use super::*;
 
   #[test]
-  fn tells_lichra_from_other_sites() {
+  fn tells_mauvyne_from_other_sites() {
     let same = |a: &str, b: &str| is_same_site(&Url::parse(a).unwrap(), &Url::parse(b).unwrap());
 
     assert!(same("http://tauri.localhost/index.html#a", "http://tauri.localhost"));

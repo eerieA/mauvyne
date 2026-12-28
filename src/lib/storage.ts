@@ -13,7 +13,7 @@ export type Note = {
 }
 
 // `saveNote` and `saveFolder` both create and rename: a known id with a new title or name is a
-// rename. Either rejects, changing nothing, when something Lichra did not load already has the
+// rename. Either rejects, changing nothing, when something Mauvyne did not load already has the
 // name. A note keeps any frontmatter it was stored with, which `Note.content` leaves out.
 // `saveNote` also rejects with `ChangedOutsideError`, changing nothing, when both the note and the
 // stored text have changed since storage last read or wrote it. Pass the stored text as `replacing`
@@ -46,11 +46,11 @@ export interface UnreadableItem {
 
 export class ChangedOutsideError extends Error {
   constructor(readonly noteId: string, title: string, readonly stored: string) {
-    super(`"${title}" was changed outside Lichra`)
+    super(`"${title}" was changed outside Mauvyne`)
   }
 }
 
-// How storage differs from what Lichra last read or wrote. `known` is that last text and
+// How storage differs from what Mauvyne last read or wrote. `known` is that last text and
 // `stored` the text there now, both without frontmatter.
 export interface OutsideChanges {
   addedNotes: Note[]

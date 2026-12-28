@@ -8,8 +8,8 @@ import { createSerialQueue } from './serialQueue'
 import { isSkippedFile, isSkippedFolder } from './titles'
 import { folderPath, notePath } from './vaultPaths'
 
-const TEMPORARY = '.lichra-tmp'
-const CACHE_FOLDER = '/.lichra'  // must match CACHE_FOLDER in `src-tauri/src/vault_path.rs`
+const TEMPORARY = '.mauvyne-tmp'
+const CACHE_FOLDER = '/.mauvyne'  // must match CACHE_FOLDER in `src-tauri/src/vault_path.rs`
 const CACHE_FILE = `${CACHE_FOLDER}/renames.json`
 const WATCH_DELAY_MS = 300  // so the several events of one save arrive together
 
@@ -41,7 +41,7 @@ interface Listing {
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-// Whether something is at `path`. What the system won't answer for is there, but closed to Lichra.
+// Whether something is at `path`. What the system won't answer for is there, but closed to Mauvyne.
 const isThere = (path: string) => exists(path).catch(() => true)
 
 // Whether `path` is one of `items` or in one, so that nothing is known about it except that it
@@ -73,7 +73,7 @@ async function listDir(vault: string, dir = ''): Promise<Listing> {
   await Promise.all((await readDir(vault + dir)).map(async ({ name, isDirectory, isSymlink }) => {
     const path = `${dir}/${name}`
     if (isSymlink) {
-      if (mayBeShown(name)) found.unreadable.push({ path, reason: 'it is a symlink or junction, which Lichra does not follow' })
+      if (mayBeShown(name)) found.unreadable.push({ path, reason: 'it is a symlink or junction, which Mauvyne does not follow' })
     } else if (isDirectory) {
       if (isSkippedFolder(name)) return
       let inside: Listing
@@ -150,12 +150,12 @@ interface Stale {
 
 const nothingStale = (): Stale => ({ notes: new Set(), trees: new Set(), renames: [] })
 
-// The form in which a path from the system and one Lichra built are equal.
+// The form in which a path from the system and one Mauvyne built are equal.
 function pathKey(path: string): string {
   return path.replaceAll('\\', '/').normalize('NFC')
 }
 
-// Adds what `event` may have changed to `stale`. Returns false if it can't matter to Lichra.
+// Adds what `event` may have changed to `stale`. Returns false if it can't matter to Mauvyne.
 function addStale(stale: Stale, vault: string, { type, paths }: WatchEvent): boolean {
   // Reading a file causes these on Linux, so handling them would never end
   if (typeof type === 'object' && 'access' in type) return false
@@ -236,7 +236,7 @@ async function refuseOccupied(target: string, source: string | null): Promise<vo
 interface NoteOnDisk {
   title: string
   folderId: string | null
-  // The text Lichra last read or wrote, as in `Note.content`. Other text on disk came from another tool.
+  // The text Mauvyne last read or wrote, as in `Note.content`. Other text on disk came from another tool.
   body: string
   // The user typed a frontmatter block at the top of a note that had none. It is part of the
   // text in the editor, so the next save must not also keep it as the file's own frontmatter.

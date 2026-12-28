@@ -11,7 +11,7 @@ export type { Note, Folder }
 export interface LinkPrompt {
   links: number
   notes: number
-  // The renames and moves made outside Lichra that led to it, as paths such as `Work/Plan`
+  // The renames and moves made outside Mauvyne that led to it, as paths such as `Work/Plan`
   moves: (MovedNote & { to: string })[]
   before: LinkIndex  // finds the notes the links found before the change
   accept(): void
@@ -19,7 +19,7 @@ export interface LinkPrompt {
 }
 
 // A question the store has asked the user: which text to keep for a note that was changed both
-// in Lichra and outside it.
+// in Mauvyne and outside it.
 export interface VersionPrompt {
   title: string
   keepMine(): void
@@ -134,11 +134,11 @@ export function createNotesStore(adapter: StorageAdapter) {
     }
     if (allSaved) return
     const undecided = versionPrompt()
-    if (undecided) throw new Error(`"${undecided.title}" was changed outside Lichra, and you haven't chosen which version to keep`)
+    if (undecided) throw new Error(`"${undecided.title}" was changed outside Mauvyne, and you haven't chosen which version to keep`)
     throw new Error(storageError() ?? 'Some notes could not be saved')
   }
 
-  // ── Changes made outside Lichra ──────────────────────────────────────────
+  // ── Changes made outside Mauvyne ──────────────────────────────────────────
 
   function askWhichVersion(id: string, stored: string) {
     const note = getNoteById(id)
@@ -350,7 +350,7 @@ export function createNotesStore(adapter: StorageAdapter) {
   // Call after the change, with the index taken before it. Rewrites nothing until the user accepts.
   // Returns the question it asked, or null if no link needs rewriting.
   function offerLinkUpdate(before: LinkIndex, moves: LinkPrompt['moves'] = []): LinkPrompt | null {
-    // Only a change outside Lichra can come while a question is open. One question then covers
+    // Only a change outside Mauvyne can come while a question is open. One question then covers
     // both, from where the links stood when the first was asked.
     const open = linkPrompt()
     if (open) {
@@ -406,7 +406,7 @@ export function createNotesStore(adapter: StorageAdapter) {
   // Why a folder in `parentId` can't have `name`, as a warning to show, or null if it can.
   // A folder is a directory on disk, so sibling folder names must differ like note titles do.
   function folderNameProblem(parentId: string | null, name: string, exceptId?: string): string | null {
-    if (isSkippedFolder(name)) return 'Lichra hides folders with this name'
+    if (isSkippedFolder(name)) return 'Mauvyne hides folders with this name'
     const taken = folders.some((f) => f.parentId === parentId && f.id !== exceptId && sameTitle(f.name, name))
     return nameProblem(name) ?? (taken ? 'A folder here already has this name' : null)
   }
@@ -547,7 +547,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     if (!(await track(id, `Could not delete folder "${name}"`, adapter.deleteFolder(id)))) putBack()
   }
 
-  // How many files deleting the folder would delete that Lichra doesn't show, or null, with the
+  // How many files deleting the folder would delete that Mauvyne doesn't show, or null, with the
   // error shown, if that can't be found out.
   async function countHiddenFiles(folderId: string): Promise<number | null> {
     try {

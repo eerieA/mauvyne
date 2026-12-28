@@ -26,7 +26,7 @@ describe('splitFrontmatter', () => {
 describe('replaceBody', () => {
   const replace = (raw: string, content: string) => replaceBody(splitFrontmatter(raw), content)
 
-  it('keeps the frontmatter exactly, including lists, quotes, comments and the keys Lichra once wrote', () => {
+  it('keeps the frontmatter exactly, including lists, quotes, comments and the keys Mauvyne once wrote', () => {
     const block = '---\nid: abc\ntitle: Other\nupdatedAt: 5\ntags:\n  - idea\naliases: ["Hi: there"]\n# note\n---\n'
     expect(replace(`${block}old`, 'new')).toBe(`${block}new`)
   })

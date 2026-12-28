@@ -1,4 +1,4 @@
-# Lichra's main window, and the two parts of it that change: the sidebar while
+# Mauvyne's main window, and the two parts of it that change: the sidebar while
 # searching, and the find panel under the editor.
 # Compile from the repo root: npx cyanotype docs/ux/current.ui tmp/current.html
 

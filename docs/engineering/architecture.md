@@ -1,4 +1,4 @@
-# Lichra: Architecture & Developer Notes
+# Mauvyne: Architecture & Developer Notes
 
 ## Running tests
 
@@ -23,7 +23,7 @@ Tests live in `src/lib/__tests__/`. See `docs/manual-tests.md` for the manual te
 
 ## Component map
 
-The main arrows show who uses what, labelled with what passes along them. Green is stored data, and the dashed box is outside Lichra. Paths are under `src/` unless they say otherwise.
+The main arrows show who uses what, labelled with what passes along them. Green is stored data, and the dashed box is outside Mauvyne. Paths are under `src/` unless they say otherwise.
 
 ```mermaid
 flowchart TD
@@ -53,7 +53,7 @@ flowchart TD
     end
 
     Vault[("<b>Vault folder</b><br/>.md files,<br/>the source of truth")]
-    Prefs[("<b>Preferences</b><br/>lichra-prefs.json")]
+    Prefs[("<b>Preferences</b><br/>mauvyne-prefs.json")]
     Trash[("<b>OS trash</b>")]
     IDB[("<b>IndexedDB</b>")]
     Others(["<b>Other tools</b><br/>Obsidian, VS Code, git"])
@@ -144,66 +144,66 @@ Both adapters run the same tests of what they promise, in `src/lib/__tests__/sto
 
 On desktop the vault folder is the database. A note's title is its file name, a folder is a directory, and `updatedAt` is the file's modified time. Note and folder ids are assigned when the vault is scanned at load and are never written to disk. `src/lib/storage-tauri.ts` keeps each note's title and folder as they are on disk, and works out file paths from those.
 
-Lichra writes no metadata into notes, and only one file of its own to the vault, a cache (see *Renames made outside Lichra* below). Frontmatter already in a file is kept exactly and left out of `Note.content`, so the editor doesn't show it. Line endings are kept too: content uses `\n` in memory and goes back to the file's own style on save.
+Mauvyne writes no metadata into notes, and only one file of its own to the vault, a cache (see *Renames made outside Mauvyne* below). Frontmatter already in a file is kept exactly and left out of `Note.content`, so the editor doesn't show it. Line endings are kept too: content uses `\n` in memory and goes back to the file's own style on save.
 
-A save writes `<title>.md.lichra-tmp` next to the note and renames it over the note. A crash can leave that temporary file behind; it is never loaded as a note.
+A save writes `<title>.md.mauvyne-tmp` next to the note and renames it over the note. A crash can leave that temporary file behind; it is never loaded as a note.
 
 Deleting a note or folder moves it to the OS trash through a command in `src-tauri/src/vault.rs`, which accepts only paths inside the vault. A folder goes as one item. If the trash can't take the item, nothing is deleted.
 
 ### Vault path persistence (desktop)
 
-On first launch the user picks a vault folder. That choice is saved in a file called `lichra-prefs.json` under the key `vaultPath`. The file lives in the OS app-data directory:
+On first launch the user picks a vault folder. That choice is saved in a file called `mauvyne-prefs.json` under the key `vaultPath`. The file lives in the OS app-data directory:
 
 | Platform | Path |
 |----------|------|
-| Windows | `C:\Users\<user>\AppData\Roaming\dev.lichra.app\lichra-prefs.json` |
-| macOS | `~/Library/Application Support/dev.lichra.app/lichra-prefs.json` |
-| Linux | `~/.local/share/dev.lichra.app/lichra-prefs.json` |
+| Windows | `C:\Users\<user>\AppData\Roaming\io.github.eeriea.mauvyne\mauvyne-prefs.json` |
+| macOS | `~/Library/Application Support/io.github.eeriea.mauvyne/mauvyne-prefs.json` |
+| Linux | `~/.local/share/io.github.eeriea.mauvyne/mauvyne-prefs.json` |
 
-The app identifier `dev.lichra.app` is set in `src-tauri/tauri.conf.json`. The relevant source is `src-tauri/src/vault_path.rs`.
+The app identifier `io.github.eeriea.mauvyne` is set in `src-tauri/tauri.conf.json`. The relevant source is `src-tauri/src/vault_path.rs`.
 
-The webview can reach only the vault, and the saved path decides what the next launch allows. So only Rust reads and writes this file and opens the folder picker, and it refuses to save a folder the webview can't already reach. If the file can't be read, Lichra says so instead of treating it as a first launch, and picking a vault replaces it.
+The webview can reach only the vault, and the saved path decides what the next launch allows. So only Rust reads and writes this file and opens the folder picker, and it refuses to save a folder the webview can't already reach. If the file can't be read, Mauvyne says so instead of treating it as a first launch, and picking a vault replaces it.
 
 **Decision:** Rust reads and writes the preferences file itself, without Tauri's store plugin.
 
 - **Alternatives:** used from the webview, the plugin lets any script there change the saved vault, and write JSON files anywhere because it accepts absolute paths. Used from Rust only, it still hides a failed read and then overwrites the unreadable file on exit.
-- **Consequences:** Lichra maintains a little file code, and has no autosave or change events for preferences.
+- **Consequences:** Mauvyne maintains a little file code, and has no autosave or change events for preferences.
 - **Revisit when** there are more settings to save, such as the layout or a theme. The vault path stays in Rust either way.
 
 **Change vault**, at the bottom of the sidebar, picks another folder. `changeVault` in `src/App.tsx` blocks editing, saves everything in the current vault, loads the new one, and only then switches and saves the choice. If a save or the load fails, the current vault stays open. Saving comes first because one vault can contain the other, and a scan made before the save would hold old text. The new vault gets a new store and `Workspace`, so open tabs and cached editor states go with the old one.
 
-The screen shown when a vault can't be opened offers the same picker. A folder picked in the dialog stays accessible to the webview until Lichra closes, even after changing to another vault.
+The screen shown when a vault can't be opened offers the same picker. A folder picked in the dialog stays accessible to the webview until Mauvyne closes, even after changing to another vault.
 
-### Changes made outside Lichra (desktop)
+### Changes made outside Mauvyne (desktop)
 
 The Tauri adapter remembers each note's text as it last read or wrote it, and compares that with the disk in two places:
 
-- **On watcher events:** `watch` in `src/lib/storage-tauri.ts` lists the vault again, reads the notes the events point to, and passes the differences to `applyOutsideChanges` in `src/lib/notes.ts`. The events of Lichra's own saves show no difference, so they need no special handling.
-- **Before a save:** a file can change before its event arrives. If the text on disk isn't the remembered text and the note was edited in Lichra too, the save is refused with `ChangedOutsideError`.
+- **On watcher events:** `watch` in `src/lib/storage-tauri.ts` lists the vault again, reads the notes the events point to, and passes the differences to `applyOutsideChanges` in `src/lib/notes.ts`. The events of Mauvyne's own saves show no difference, so they need no special handling.
+- **Before a save:** a file can change before its event arrives. If the text on disk isn't the remembered text and the note was edited in Mauvyne too, the save is refused with `ChangedOutsideError`.
 
 Both run in the adapter's queue, so neither sees a half-finished save. When both sides changed a note, the user chooses which version to keep, and editing is blocked until then. A note deleted outside while it has unsaved text stays, and saving writes its file again.
 
 A folder that can't be watched still opens, with a message that outside changes won't show. The save check works without the watcher.
 
-### Files Lichra can't read (desktop)
+### Files Mauvyne can't read (desktop)
 
-One closed file must not keep the rest of the vault shut, so the scan leaves out what it can't read, lists it with the reason, and loads everything else. Only failing to read the vault folder itself stops a load. The list has files and folders Lichra has no access to, and:
+One closed file must not keep the rest of the vault shut, so the scan leaves out what it can't read, lists it with the reason, and loads everything else. Only failing to read the vault folder itself stops a load. The list has files and folders Mauvyne has no access to, and:
 
 - **Files that aren't UTF-8.** Decoding them anyway would replace the unknown bytes, and the next save would write that over the file. A save checks this again.
-- **Symlinks and junctions.** Lichra doesn't follow them, because one that leaves the vault would need access outside it. Where one points can't always be read, so the name decides whether it is listed: `.md` or no extension.
+- **Symlinks and junctions.** Mauvyne doesn't follow them, because one that leaves the vault would need access outside it. Where one points can't always be read, so the name decides whether it is listed: `.md` or no extension.
 
 A note or folder that becomes unreadable while open stays, with any unsaved text, because failing to read something doesn't mean it was deleted. For the same reason it keeps its entry in the rename cache.
 
-### Renames made outside Lichra (desktop)
+### Renames made outside Mauvyne (desktop)
 
-`matchRenames` in `src/lib/outsideRenames.ts` pairs notes that vanished with notes that appeared, and Lichra then asks whether to update the links to them.
+`matchRenames` in `src/lib/outsideRenames.ts` pairs notes that vanished with notes that appeared, and Mauvyne then asks whether to update the links to them.
 
-- **While Lichra is open:** the system's rename events settle most cases, including empty notes and whole folders. Other cases, such as a move the system reports as a delete and a create, are matched by text. A matched note keeps its id, so its tab and unsaved text stay. A rename that comes while the question is open is added to it.
-- **At launch:** `.lichra/renames.json` holds each note's path and the SHA-256 of its text, as of the last load or save. A path in it that no longer exists is matched by text with the files not in it.
+- **While Mauvyne is open:** the system's rename events settle most cases, including empty notes and whole folders. Other cases, such as a move the system reports as a delete and a create, are matched by text. A matched note keeps its id, so its tab and unsaved text stay. A rename that comes while the question is open is added to it.
+- **At launch:** `.mauvyne/renames.json` holds each note's path and the SHA-256 of its text, as of the last load or save. A path in it that no longer exists is matched by text with the files not in it.
 
-A text match counts only if exactly one vanished note and one new note have that text, and it isn't blank. Otherwise the links stay missing. Closing Lichra with the question open leaves the links as they are, and it isn't asked again.
+A text match counts only if exactly one vanished note and one new note have that text, and it isn't blank. Otherwise the links stay missing. Closing Mauvyne with the question open leaves the links as they are, and it isn't asked again.
 
-The cache is in the vault so that it moves with it. It is disposable: without it, only renames made since Lichra last ran go unnoticed. A failure to read or write it is logged and never stops a load or a save. Tauri refuses paths with a leading dot on macOS and Linux by default, so `src-tauri/src/vault_path.rs` allows the cache folder by name.
+The cache is in the vault so that it moves with it. It is disposable: without it, only renames made since Mauvyne last ran go unnoticed. A failure to read or write it is logged and never stops a load or a save. Tauri refuses paths with a leading dot on macOS and Linux by default, so `src-tauri/src/vault_path.rs` allows the cache folder by name.
 
 ### Closing the window (desktop)
 
@@ -211,7 +211,7 @@ The cache is in the vault so that it moves with it. It is disposable: without it
 
 ### Web links
 
-A link in the preview never loads in Lichra's window, because the site would replace the app and drop unsaved text. `src/App.tsx` cancels the click and opens `http`, `https` and `mailto` addresses outside: in the default app on desktop, in a new tab in browser mode. Other addresses, including relative ones such as `Other.md`, do nothing.
+A link in the preview never loads in Mauvyne's window, because the site would replace the app and drop unsaved text. `src/App.tsx` cancels the click and opens `http`, `https` and `mailto` addresses outside: in the default app on desktop, in a new tab in browser mode. Other addresses, including relative ones such as `Other.md`, do nothing.
 
 Two limits hold on desktop even if a script gets into the preview. The capability lets the opener plugin open only those three kinds of address, and no files. `src-tauri/src/navigation.rs` refuses to load any other site in the window. That protects the window, not privacy: on Windows the request for a refused page can still reach the site.
 

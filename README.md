@@ -1,8 +1,8 @@
-# Lichra
+# Mauvyne
 
 A fast, local-first Markdown workspace. Write and link notes with immediate visual feedback. Notes stay on your device, and no extra accounts to create.
 
-Lichra is made mainly for fiction writers, who keep notes on characters, places and plots and need to move between them while writing. It suits other writing too, such as marketing and advertising copy.
+Mauvyne is made mainly for fiction writers, who keep notes on characters, places and plots and need to move between them while writing. It suits other writing too, such as marketing and advertising copy.
 
 Planned next: writing on phones and tablets, and optional sync between your devices through your own Google Drive. See the [roadmap](docs/roadmap.md).
 
@@ -15,10 +15,10 @@ Planned next: writing on phones and tablets, and optional sync between your devi
 - **Mermaid diagrams**: fenced ` ```mermaid ` blocks render as SVG diagrams
 - **Search**: finds notes by title and text as you type in the sidebar, and shows where the text matches; click a match to go to it in the editor, click **All ... matches** to go through every match in the note, or double-click a result to reveal it in the folder tree; to search only a folder and its subfolders, right-click it and choose **Search in folder**
 - **Auto-save**: debounced at 300ms after last keystroke; on desktop, closing the window saves first
-- **Outside edits** (desktop): changes made to the vault by other tools show up while Lichra is open; if a note also has unsaved changes in Lichra, it asks which version to keep
-- **Outside renames** (desktop): when a note is renamed or moved by another tool, even while Lichra is closed, it offers to update the links to it
+- **Outside edits** (desktop): changes made to the vault by other tools show up while Mauvyne is open; if a note also has unsaved changes in Mauvyne, it asks which version to keep
+- **Outside renames** (desktop): when a note is renamed or moved by another tool, even while Mauvyne is closed, it offers to update the links to it
 - **Inline rename**: double-click any note to rename it in place; warns if the title is taken or can't be a file name
-- **Safe delete**: two-click confirmation on note and folder deletion, which says how many files Lichra doesn't show are in a folder; on desktop, deleted items go to the OS trash
+- **Safe delete**: two-click confirmation on note and folder deletion, which says how many files Mauvyne doesn't show are in a folder; on desktop, deleted items go to the OS trash
 - **Editor breadcrumb**: shows the current note's folder path above the editor
 
 ## Running
@@ -60,7 +60,7 @@ cargo tauri build
 | Browser | IndexedDB | Browser internal store |
 | Desktop (Tauri) | Filesystem | `<vault>/<folder/path>/<title>.md` |
 
-Notes are stored as plain Markdown files. The file name is the note's title, and folders are real subdirectories. Lichra adds no metadata to notes. It keeps one file of its own, `.lichra/renames.json`, to notice notes renamed while it was closed; it is safe to delete. It also keeps any YAML frontmatter already in a file, which the editor doesn't show. Hidden files, dot-folders and `node_modules` are skipped.
+Notes are stored as plain Markdown files. The file name is the note's title, and folders are real subdirectories. Mauvyne adds no metadata to notes. It keeps one file of its own, `.mauvyne/renames.json`, to notice notes renamed while it was closed; it is safe to delete. It also keeps any YAML frontmatter already in a file, which the editor doesn't show. Hidden files, dot-folders and `node_modules` are skipped.
 
 ## Keyboard shortcuts
 

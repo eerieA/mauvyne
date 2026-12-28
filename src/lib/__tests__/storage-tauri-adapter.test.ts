@@ -141,8 +141,8 @@ function note(id: string, title: string, folderId: string | null, content = ''):
   return { id, title, content, folderId, updatedAt: 1 }
 }
 
-// Without Lichra's own cache, as [path, text]
-const vaultFiles = () => [...fs.files].filter(([p]) => !p.startsWith('/vault/.lichra/'))
+// Without Mauvyne's own cache, as [path, text]
+const vaultFiles = () => [...fs.files].filter(([p]) => !p.startsWith('/vault/.mauvyne/'))
 const noteFiles = () => [...fs.files.keys()].filter((p) => p.endsWith('.md'))
 
 beforeEach(async () => {
@@ -280,7 +280,7 @@ describe('Tauri adapter file operations', () => {
     expect(vaultFiles()).toEqual([['/vault/Work/Plan.md', 'v2']])
   })
 
-  it('counts the files in a folder that Lichra does not show', async () => {
+  it('counts the files in a folder that Mauvyne does not show', async () => {
     await fs.mkdir('/vault/Work/.git')
     for (const p of ['Work/Plan.md', 'Work/photo.png', 'Work/.git/config', 'other.png']) {
       await fs.writeTextFile(`/vault/${p}`, '')
@@ -390,8 +390,8 @@ describe('Tauri adapter with files it cannot read', () => {
     expect(unreadable).toEqual([
       { path: '/Denied.md', reason: 'forbidden path: /vault/Denied.md' },
       { path: '/Latin.md', reason: 'it is not UTF-8 text' },
-      { path: '/Linked folder', reason: 'it is a symlink or junction, which Lichra does not follow' },
-      { path: '/Linked.md', reason: 'it is a symlink or junction, which Lichra does not follow' },
+      { path: '/Linked folder', reason: 'it is a symlink or junction, which Mauvyne does not follow' },
+      { path: '/Linked.md', reason: 'it is a symlink or junction, which Mauvyne does not follow' },
       { path: '/Private', reason: 'forbidden path: /vault/Private' },
       { path: '/Work/Denied.md', reason: 'forbidden path: /vault/Work/Denied.md' },
     ])
@@ -466,7 +466,7 @@ describe('Tauri adapter saves', () => {
   })
 })
 
-describe('Tauri adapter with names taken outside Lichra', () => {
+describe('Tauri adapter with names taken outside Mauvyne', () => {
   it('refuses to rename a note onto another file, and to create one there', async () => {
     const adapter = createTauriAdapter('/vault')
     await adapter.saveNote(note('n', 'Mine', null, 'mine'))
@@ -562,16 +562,16 @@ describe('notes store watching the vault', () => {
 
     expect(find('A')).toMatchObject({ id, content: 'new\nline' })
     await store.flush()
-    expect(write.mock.calls.filter(([p]) => !p.startsWith('/vault/.lichra/'))).toEqual([])
+    expect(write.mock.calls.filter(([p]) => !p.startsWith('/vault/.mauvyne/'))).toEqual([])
   })
 
-  it("does nothing on the events of Lichra's own saves", async () => {
+  it("does nothing on the events of Mauvyne's own saves", async () => {
     const { store, handled, find, adapter } = await openVault({ '/vault/A.md': 'old' })
     const apply = vi.fn(() => new Set<string>())
     await adapter.watch(apply, () => {})
     store.updateContent(find('A')!.id, 'mine')
     await store.flush()
-    fs.emit(renamed, '/vault/A.md.lichra-tmp', '/vault/A.md')
+    fs.emit(renamed, '/vault/A.md.mauvyne-tmp', '/vault/A.md')
     store.updateContent(find('A')!.id, 'mine, typed since')
     await handled()
 
@@ -642,7 +642,7 @@ describe('notes store watching the vault', () => {
       fs.emit(edited, '/vault/A.md')
       await handled()
     }
-    await expect(store.flush()).rejects.toThrow('"A" was changed outside Lichra')
+    await expect(store.flush()).rejects.toThrow('"A" was changed outside Mauvyne')
 
     expect(store.versionPrompt()?.title).toBe('A')
     expect(store.storageError()).toBeNull()
@@ -697,7 +697,7 @@ describe('notes store watching the vault', () => {
     expect(store.getNotesInFolder(store.folders[0].id).map((n) => n.title)).toEqual(['A'])
   })
 
-  it('keeps an outside edit when the note is renamed in Lichra before the event', async () => {
+  it('keeps an outside edit when the note is renamed in Mauvyne before the event', async () => {
     const { store, handled, find } = await openVault({ '/vault/A.md': 'base' })
     await fs.writeTextFile('/vault/A.md', 'theirs')
     store.renameNote(find('A')!.id, 'B')
@@ -802,7 +802,7 @@ describe('notes store watching the vault', () => {
     expect(apply).not.toHaveBeenCalled()
   })
 
-  // Random outside edits, creates, deletes and Lichra edits: nothing typed or written may vanish
+  // Random outside edits, creates, deletes and Mauvyne edits: nothing typed or written may vanish
   // unasked, and the store must match the disk once everything has settled.
   it('matches the disk after random changes on both sides', async () => {
     let seed = 7
@@ -843,8 +843,8 @@ describe('notes store watching the vault', () => {
   })
 })
 
-describe('renames made outside Lichra', () => {
-  const CACHE = '/vault/.lichra/renames.json'
+describe('renames made outside Mauvyne', () => {
+  const CACHE = '/vault/.mauvyne/renames.json'
   const renamed: WatchEvent['type'] = { modify: { kind: 'rename', mode: 'both' } }
 
   async function open() {
@@ -871,7 +871,7 @@ describe('renames made outside Lichra', () => {
     expect([...fs.files.keys()].filter((p) => p !== '/vault/Plan.md')).toEqual([`/vault/${allowed}/renames.json`])
   })
 
-  describe('while Lichra was closed', () => {
+  describe('while Mauvyne was closed', () => {
     it('asks, and updates the links on accept, for a renamed and moved note', async () => {
       await files({ '/vault/Work/Plan.md': '---\nx: 1\n---\nplan', '/vault/Hub.md': '[[Plan]] [[Work/Plan|p]]' })
       await open()
@@ -901,7 +901,7 @@ describe('renames made outside Lichra', () => {
       expect((await open()).store.linkPrompt()?.links).toBe(1)
     })
 
-    it('does not ask about a rename made in Lichra, or after a note was renamed and edited', async () => {
+    it('does not ask about a rename made in Mauvyne, or after a note was renamed and edited', async () => {
       await files({ '/vault/Plan.md': 'plan', '/vault/Hub.md': '[[Plan]]' })
       const { store, find } = await open()
       store.renameNote(find('Plan')!.id, 'Goals')
@@ -919,7 +919,7 @@ describe('renames made outside Lichra', () => {
       vi.spyOn(console, 'warn').mockImplementation(() => {})
       await files({ '/vault/Plan.md': 'plan', '/vault/Hub.md': '[[Plan]]' })
       await open()
-      if (content === null) await fs.remove('/vault/.lichra', { recursive: true })
+      if (content === null) await fs.remove('/vault/.mauvyne', { recursive: true })
       else await fs.writeTextFile(CACHE, content)
       await fs.rename('/vault/Plan.md', '/vault/Goals.md')
 
@@ -958,7 +958,7 @@ describe('renames made outside Lichra', () => {
     })
   })
 
-  describe('while Lichra is open', () => {
+  describe('while Mauvyne is open', () => {
     it('keeps the note, with its unsaved text, and asks about its links', async () => {
       await files({ '/vault/Work/Plan.md': '', '/vault/Hub.md': '[[Work/Plan]]' })
       const { store, handled, find } = await open()
