@@ -12,6 +12,7 @@ Users can write on a phone or tablet, in browser mode on an official website, an
 - **Other cloud storage**, such as S3.
 - **Staying signed in in a browser**, which needs a small server.
 - **Sharing a vault with other people**, which needs permissions and a way to merge edits to the same note.
+- **Fewer copies after a rename.** Updating links changes many notes, and each one also edited on another device ends up in two versions. When updated links are the only change on one side, Lichra could keep the other side's text and update the links in it, with no copy.
 
 ## v5: Images
 
