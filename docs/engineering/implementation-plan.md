@@ -108,6 +108,7 @@ The design depends on behavior that Google's documentation doesn't settle. Test 
 6. What does publishing the OAuth app require? While its status is "Testing", [sign-ins expire after 7 days](https://developers.google.com/identity/protocols/oauth2), so it must be published before others use it. Verification can wait for phase 10, because it needs [a homepage on a domain Mauvyne owns](https://support.google.com/cloud/answer/13464321).
 7. With `drive.file`, do the desktop client and the web client see each other's files, in both directions? Google's documentation doesn't say. **If not, stop:** a phone and a PC couldn't share a vault, which is what v4 is for.
 8. In a browser, how long does a token last, and does renewing it take one click or the whole sign-in again? Do both work in a web app opened from the home screen of an iPhone? Google's library for this [opens a popup](https://developers.google.com/identity/oauth2/web/guides/use-token-model), and popup sign-ins [have got stuck there](https://github.com/firebase/firebase-js-sdk/issues/77). If it fails, try the [redirect sign-in](https://developers.google.com/identity/protocols/oauth2/javascript-implicit-flow), which Google keeps only for legacy support. **If neither works, stop:** a phone couldn't sync from the home screen.
+9. What happens when the vault is Google's own local copy of the Drive folder Mauvyne uploads to? With Google's desktop app syncing that folder, have the script upload each new local file, as Mauvyne would. Do both apps upload the same new note, and does the duplicate come back as a file such as `Note (1).md`, which is then uploaded again without end? If so, decide how Mauvyne prevents it before phase 6.
 
 **Files changed:** this plan, with the answers and any change to the design.
 
@@ -206,7 +207,7 @@ Nothing in the app starts a sync until phase 8, so nobody can use it without the
 
 ### Phase 8 - Sync on request
 
-1. First sync of a vault: choose an existing Mauvyne vault in Drive or create one, stored as `Mauvyne/<vault name>`. If both sides have notes, show how many will be uploaded, downloaded and kept in two versions, and wait for the user to agree. Show progress: Google's [quota](https://developers.google.com/workspace/drive/api/guides/limits) alone makes downloading 2,000 notes take more than a minute. If it is interrupted, the next sync continues with what is left.
+1. First sync of a vault: choose an existing Mauvyne vault in Drive or create one, stored as `Mauvyne/<vault name>`. On desktop, repeat the notice from phase 4 about folders another app syncs, because this vault may not be the one that was open when the user connected. If both sides have notes, show how many will be uploaded, downloaded and kept in two versions, and wait for the user to agree. Show progress: Google's [quota](https://developers.google.com/workspace/drive/api/guides/limits) alone makes downloading 2,000 notes take more than a minute. If it is interrupted, the next sync continues with what is left.
 2. Add **Sync now**, with the time of the last sync, and list what couldn't be synced with the reasons.
 3. Changing the vault or closing stops the sync before its next step. A batch being applied finishes first.
 
