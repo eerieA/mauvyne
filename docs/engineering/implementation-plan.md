@@ -141,19 +141,54 @@ Leave out until the trial shows it is missed: a toolbar for Markdown symbols and
 
 ### Phase 3 - The website, offline
 
-1. **Address.** Buy the domain and choose the app's address before anyone uses it: browsers keep notes per address, so moving later leaves them behind. Host the build on Cloudflare as static files, with no Worker code.
-2. **Security headers.** Send a Content Security Policy as strict as the desktop one.
-3. **Open without a connection.** Add a service worker that keeps the app's files, so the site opens offline after the first visit. A new version takes effect at the next launch, never in the middle of editing.
-4. **Home screen.** Add a web app manifest and icons. On iPhone and iPad, suggest adding Mauvyne to the home screen before the first note is written, because notes written in a Safari tab are not there in the home screen app (seen on an iPad, in phase 2).
-5. **Protect the notes.** Ask the browser for persistent storage. If it refuses, say that the browser may clear the notes. Until sync works they exist only on that device, so the site says that too.
-6. **Notice changes from other tabs.** The browser adapter remembers each note's text as last read or written, and a save checks it in the same transaction, failing with `ChangedOutsideError` as on desktop. After a save, it tells other tabs, which read the changes and pass them to `applyOutsideChanges`. Without this, two tabs already overwrite each other's edits.
-7. **Export all notes.** Add a button that downloads every note as a `.md` file in its folder, in one zip. Until phase 10 it is the only way to get notes off a phone.
-8. **Allow later database upgrades.** A tab with the database open blocks an upgrade started by a newer version in another tab, and only the code in the old tab can give way. On `versionchange`, save pending text, close the database, and ask the user to reload. When an upgrade is blocked, say that other Mauvyne tabs must be closed. This has to be on the site before phase 10 changes the database.
-9. Publish a new version of the site on purpose, not on every push to `main`.
+Parts A and B can be checked with `npm run dev`. Part A comes first, because it fixes ways to lose or hide notes that browser mode already has.
 
-**Files changed:** `src/lib/storage-indexeddb.ts`, new `src/lib/exportNotes.ts`, `src/App.tsx`, `src/sidebar/Sidebar.tsx`, `index.html`, a service worker, a web app manifest, and the Cloudflare settings and headers.
+**Part A: two tabs, and database upgrades**
 
-**Verify:** tests that two tabs editing one note lose nothing, that an export has every note at its path, and that an open tab saves and gives way to a database upgrade. By hand on the published site, because the headers and the service worker exist only there, on an iPad and an Android phone: add it to the home screen, write a note in airplane mode, close and reopen it still offline, export all notes and open the zip, and publish a new version while a note is open.
+Today a save in the browser writes the whole note record without looking at what is stored. With two tabs open:
+
+- Typing in one tab overwrites the other's text, and undoes a rename or move made there.
+- A note saved in a folder that the other tab deleted is stored but never shown.
+- Both tabs can create a note with the same title in one folder, or two folders with the same name.
+
+1. **Check before saving.** The browser adapter remembers each note and folder as last read or written, and a save compares that with what is stored, in the same transaction.
+   - Text changed in both tabs: fail with `ChangedOutsideError`, as on desktop.
+   - Text, title or folder changed only in the other tab: keep that change.
+   - Name already taken in the folder: refuse the save, as the `StorageAdapter` contract says.
+   - Folder deleted in the other tab: write it back together with the note, including any parent folders that are gone.
+2. **Notice changes from other tabs.** After a write, tell the other tabs. They read storage again, compare it with what they remember, and pass the differences to `applyOutsideChanges`. They do the same when they become visible, because a sleeping tab can miss a message. `OutsideChanges` needs a way to say that a folder was renamed: on desktop that arrives as one folder removed and another added, but in the browser the folder keeps its id.
+3. **Ask about links once.** A rename from another tab doesn't offer to update links there, because the tab where it was made already asks. Phase 6 needs the same for renames that arrive by sync.
+4. **Wording.** The questions and errors about outside changes say "outside Mauvyne" and "on disk". In browser mode they say that the change came from another tab.
+5. **Allow later database upgrades.** A tab with the database open blocks an upgrade started by a newer version in another tab, and only the code in the old tab can give way. On `versionchange`, stop edits, save pending text, close the database, and ask the user to reload. If the save fails, keep the database open and say why. When an upgrade is blocked, say that other Mauvyne tabs must be closed. This has to be on the site before phase 10 changes the database.
+6. **Recover a lost connection.** If the browser closes the database by itself, the next operation opens it again, so that pending text can still be saved.
+
+**Part B: export and warnings**
+
+7. **Export all notes.** Add a button at the bottom of the sidebar, in browser mode only, that downloads every note as a `.md` file in its folder, in one zip. Until phase 10 it is the only way to get notes off a phone. The zip is made from the notes in memory, so it includes text not saved yet. It keeps modified dates and empty folders. Two notes with the same path both go in, one with a number. Use `fflate`, a small zip library without dependencies.
+8. **Protect the notes.** Above that button, say that the notes are only on this device, which is true until sync works. Ask the browser for persistent storage, and if it refuses, add that the browser may delete them. Ask only once there is a note, because [Firefox shows the user a question](https://developer.mozilla.org/en-US/docs/Web/API/StorageManager/persist).
+9. **Home screen.** In Safari on iPhone and iPad, suggest adding Mauvyne to the home screen before the first note is written, because notes written in a Safari tab are not there in the home screen app (seen on an iPad, in phase 2).
+
+**Part C: the website build**
+
+10. **A separate build.** `npm run build:web` writes to `dist-web`, so the desktop app gets no service worker, manifest or header file.
+11. **Open without a connection.** Add a service worker that keeps all of the app's files, including those loaded only for diagrams and code blocks, so the site works offline after the first visit. A new version takes effect once every Mauvyne tab has been closed, never in the middle of editing. Use `vite-plugin-pwa` instead of writing one, because a mistake in a service worker can leave people stuck on a broken version. It also makes the web app manifest. The icons come from the app's icon.
+12. **Security headers.** Send a Content Security Policy as strict as the desktop one, without its Tauri addresses, and don't let other sites embed Mauvyne.
+
+**Part D: publish**
+
+13. **Address.** Use `https://mauvyne.binbash.buzz`, a subdomain of a domain the developer already owns. Browsers keep notes per address, so moving later leaves them behind. Decide again whether Mauvyne needs its own domain before inviting others to use the site.
+14. **Hosting.** Host the build on Cloudflare as static files, with no Worker code. Turn off the `workers.dev` and preview addresses, because each would keep its own notes. Before the first publish, check that the subdomain has no DNS record yet, and turn off Cloudflare features that add scripts to pages, such as Rocket Loader.
+15. **Publish on purpose,** with `npm run deploy`, not on every push to `main`.
+
+Known only once it is tried:
+
+- Whether a download works in the home screen app on an iPad. If not, use the share sheet there.
+- Whether Safari grants persistent storage. [Being on the home screen counts](https://webkit.org/blog/14403/updates-to-storage-policy/), but isn't a guarantee, and no clear statement was found that it prevents the deletion after seven days.
+- Whether Cloudflare accepts a custom domain without Worker code. [Its page on them](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) lists a Worker as a requirement.
+
+**Files changed:** `src/lib/storage-indexeddb.ts`, `src/lib/storage.ts`, `src/lib/notes.ts`, new `src/lib/exportNotes.ts`, `src/App.tsx`, `src/sidebar/Sidebar.tsx`, `src/styles.css`, `src/main.tsx`, `vite.config.ts`, `package.json`, `.gitignore`, new `web/` for the icons and headers, new `wrangler.jsonc`, and the storage rules in `docs/engineering/architecture.md`.
+
+**Verify:** tests with two tabs on one database, for each case in step 1, for renamed and deleted folders, and that only one tab offers to update links. Tests that an open tab saves and gives way to a database upgrade, that it stays open when the save fails, and that an export, opened again, has every note at its path. In a browser on a computer, with the website build and its real headers: every built file is kept for offline use, a diagram renders offline, and reading 2,000 notes again after a change in another tab doesn't hold up typing. By hand on the published site, on an iPad and an Android phone: add it to the home screen, write a note in airplane mode, close and reopen it still offline, export all notes and open the zip, and publish a new version while a note is open.
 
 **Trial:** the developer writes real character notes on a phone for seven days on which there is something to write, and exports them each day. Every time they avoid the phone or switch to another app, they write down why. Then:
 
