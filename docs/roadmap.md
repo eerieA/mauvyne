@@ -14,7 +14,9 @@ Users can write on a phone or tablet, in browser mode on an official website, an
 - **Sharing a vault with other people**, which needs permissions and a way to merge edits to the same note.
 - **Fewer copies after a rename.** Updating links changes many notes, and each one also edited on another device ends up in two versions. When updated links are the only change on one side, Mauvyne could keep the other side's text and update the links in it, with no copy.
 
-## v5: Images
+## v5: Images and Moving Notes
+
+### Images
 
 Show a vault's images in the preview, on every device. Character and place notes often include art, and Mauvyne shows no images from the vault yet. This comes before the multi-pane layout because there is no way to see the art in Mauvyne now, while several notes can already be read one after another.
 
@@ -24,6 +26,17 @@ Show a vault's images in the preview, on every device. Character and place notes
 
 **To decide:** whether a phone downloads every image or only those in notes the user opens. Images are far larger than notes, and phones have limited storage and mobile data, but an image that wasn't downloaded is missing on a plane.
 
+### Moving notes and folders
+
+Move a note or a folder into another folder from within Mauvyne. Until now that takes the system's file manager. In browser mode the notes aren't files, so on a phone or tablet there is no way at all.
+
+- **Move to...** in the `⋯` and right-click menus opens a list of folders, with the root, to choose from. It works the same with a finger and a mouse. Dragging rows in the tree can come later, for the mouse.
+- A folder can't be moved into itself or a folder inside it. When the target already has a note or folder with that name, say so and move nothing.
+- Links that no longer find their note, or now find several, are offered for updating, as after a rename.
+- A folder moves with everything in it, including files Mauvyne doesn't show.
+
+Both storage adapters already move a note or folder that is saved with another parent. What is missing is the operation in the store, and the menu. Sync in v4 is designed for moves too.
+
 ## v6: Multi-pane Layout
 
 A Blender-style free-form layout: the workspace beside the sidebar is divided into *areas* that can be split, joined, and resized. The whole layout lives inside one window and is plain HTML/CSS/SolidJS in the webview; Tauri has no involvement.
@@ -32,7 +45,7 @@ A Blender-style free-form layout: the workspace beside the sidebar is divided in
 
 **Area types**: each area is a note pane, a live preview, or search results, switchable from its header.
 
-**Note pane**: has its own tab strip, a breadcrumb row, and an Edit/Preview toggle in that row. The toggle belongs to the pane, not to each tab, so a pane kept for reading stays in Preview when its note changes. A wikilink clicked in Preview mode opens in the same pane, still in Preview. Following a wikilink, here or in the live preview, adds no tab; the pin button in the breadcrumb row adds one.
+**Note pane**: has its own tab strip, a breadcrumb row, and an Edit/Preview toggle in that row. The toggle belongs to the pane, not to each tab, so a pane kept for reading stays in Preview when its note changes. A wikilink clicked in Preview mode opens in the same pane, still in Preview. Following a wikilink, here or in the live preview, adds no tab; the pin button in the breadcrumb row adds one. Double-clicking the title in the breadcrumb row renames the note.
 
 **Live preview**: shows the note of the note pane that was last active in Edit mode, and has no tabs or toggle. Clicking inside it doesn't change which pane it follows. A wikilink clicked in it opens in the note pane it follows, which stays in Edit mode, and the live preview then shows that note.
 
