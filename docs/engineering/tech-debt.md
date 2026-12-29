@@ -49,6 +49,7 @@
 | 43 | A note's file name in the text, such as `Plan.md`, became a link to a site | Only a full address becomes a link by itself, so `www.example.com` needs its `https://` (`markdown.ts`) |
 | 44 | Each diagram with a syntax error, including one half typed, left an error picture below the app until restart | Mermaid no longer draws them, and the preview shows the source (`mermaid.ts`) |
 | 45 | In browser mode, a save or a note's delete that the browser undid at the last step, e.g. on a full disk, was taken as done | The adapter waits for the transaction to commit (`storage-indexeddb.ts`) |
+| 46 | In browser mode, a save from one tab overwrote the text, renames and moves made in another, and a note saved in a folder deleted there was never shown again | A save checks what is stored in the same transaction, and tabs tell each other about changes (`storage-indexeddb.ts`) |
 
 ## Open
 

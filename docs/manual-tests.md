@@ -239,3 +239,13 @@ Run this in the phone and tablet views of a browser's dev tools, with `npm run d
 - On a real device, tap a line low on the screen in a long note. Verify the line stays above the keyboard while you type. Type `[[` there: the list of notes is above the keyboard and can be tapped. Tap `All ... matches` in a search result: the find panel is above the keyboard.
 - On a real device, tap each of these text fields in turn: the empty search box, the name field after choosing `Rename` in a note's `⋯` menu, and the text of an open note. Verify the page doesn't zoom in on any of them. Then zoom in with two fingers: the layout doesn't jump.
 - On a real device, type a word and go straight to the home screen. Remove the browser from the recent apps and open Mauvyne again. Verify the word is there.
+
+## 24. Two browser tabs
+
+With `npm run dev`, open Mauvyne in two windows of the same browser, side by side. Have a note `Plan` in a folder `Work`, and a note `Hub` that links to `[[Plan]]`. "First" and "second" are the two windows.
+
+- Open `Plan` in both and type in the first. Verify the text shows in the second within about a second, and that the cursor there stays where it was.
+- Rename `Plan` in the first. Verify the second shows the new name, and only the first asks to update the link. Choose **Update** and verify `Hub` changes in both.
+- Rename `Work` in the first, create a note and a folder, and delete them. Verify the second follows each time.
+- Turn the first window into a second tab of the other window. Type in one tab and switch to the other. Verify the text is there.
+- Do this step in a private window, because it leaves a database that Mauvyne can't open again. Open Mauvyne in two tabs there, type a word in the first, and run `indexedDB.open('mauvyne', 99)` in the dev tools console of the second. Verify both tabs say that Mauvyne was updated in another tab, and that nothing can be typed. Close the private window.

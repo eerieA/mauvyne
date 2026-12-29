@@ -641,7 +641,7 @@ describe('notes store watching the vault', () => {
       fs.emit(edited, '/vault/A.md')
       await handled()
     }
-    await expect(store.flush()).rejects.toThrow('"A" was changed outside Mauvyne')
+    await expect(store.flush()).rejects.toThrow('"A" has two versions')
 
     expect(store.versionPrompt()?.title).toBe('A')
     expect(store.storageError()).toBeNull()
@@ -679,7 +679,7 @@ describe('notes store watching the vault', () => {
     await fs.writeTextFile('/vault/A.md', 'newer')
     store.versionPrompt()!.keepMine()
 
-    await expect(store.flush()).rejects.toThrow('changed outside')
+    await expect(store.flush()).rejects.toThrow('has two versions')
     expect(fs.files.get('/vault/A.md')).toBe('newer')
   })
 

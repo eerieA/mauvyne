@@ -70,6 +70,7 @@ flowchart TD
     Port -. implemented by .-> TauriA
     Port -. implemented by .-> IdbA
     TauriA -->|outside changes| Store
+    IdbA -->|changes in other tabs| Store
     TauriA --> Plugins
     TauriA --> VaultRs
     TauriA --> VaultPathRs
@@ -184,6 +185,25 @@ The Tauri adapter remembers each note's text as it last read or wrote it, and co
 Both run in the adapter's queue, so neither sees a half-finished save. When both sides changed a note, the user chooses which version to keep, and editing is blocked until then. A note deleted outside while it has unsaved text stays, and saving writes its file again.
 
 A folder that can't be watched still opens, with a message that outside changes won't show. The save check works without the watcher.
+
+### Changes made in another tab (browser)
+
+Two tabs share one database, so `src/lib/storage-indexeddb.ts` does the same as the desktop adapter: it remembers what it last read or wrote, and a save compares that with what is stored. Both happen in one transaction, so no other tab can write in between. It differs from desktop where the browser allows more:
+
+- **Ids are the same in every tab,** so a rename or move is seen directly. A save keeps a title, folder or text that only the other tab changed. When both changed the text, the user chooses.
+- **A deleted folder comes back with a note that is still being edited in it.** Otherwise the note would be stored in no folder and never show. If a new folder has taken the name, the note goes there.
+- **Links are offered for updating only in the tab that made the rename.** The changes passed to the other tabs are marked `linksSettled`.
+
+After each write a tab sends a message without content, and the others read everything again and compare. A hidden tab waits until it is shown, which also covers messages a sleeping tab missed.
+
+**Decision:** read everything again instead of sending what changed.
+
+- **Why:** one path covers both messages and tabs that were asleep, and a missed message can't leave a tab wrong for good. Reading 2,000 notes of 5 KB took about 50 ms and didn't hold up the page.
+- **Revisit when** a large vault makes typing slow with two tabs side by side.
+
+### Database upgrades (browser)
+
+The browser can't upgrade the database while another tab has it open, and only the code in that older tab can let go. On `versionchange`, `giveWay` in `src/App.tsx` blocks editing, saves everything, closes the database and asks for a reload. If something can't be saved, the tab keeps the database and says why, and the newer tab asks the user to close it.
 
 ### Files Mauvyne can't read (desktop)
 

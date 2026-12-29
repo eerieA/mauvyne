@@ -58,7 +58,11 @@ export interface OutsideChanges {
   removedNotes: { id: string; known: string }[]
   removedFolders: string[]
   // Now at this title and folder, which may be one of `addedFolders`
-  movedNotes: (MovedNote & Pick<Note, 'title' | 'folderId'>)[]
+  // `linksSettled`: updating the links to it was already offered where it was moved
+  movedNotes: (MovedNote & Pick<Note, 'title' | 'folderId'> & { linksSettled?: boolean })[]
+  // As they are now. Only where a folder keeps its id: elsewhere a rename is a removed folder and
+  // an added one.
+  renamedFolders?: Folder[]
   changedNotes: { id: string; known: string; stored: string }[]
   // Everything that can't be read now, present only if that changed
   unreadable?: UnreadableItem[]

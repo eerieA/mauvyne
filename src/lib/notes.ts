@@ -135,7 +135,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     }
     if (allSaved) return
     const undecided = versionPrompt()
-    if (undecided) throw new Error(`"${undecided.title}" was changed outside Mauvyne, and you haven't chosen which version to keep`)
+    if (undecided) throw new Error(`"${undecided.title}" has two versions, and you haven't chosen which one to keep`)
     throw new Error(storageError() ?? 'Some notes could not be saved')
   }
 
@@ -188,12 +188,16 @@ export function createNotesStore(adapter: StorageAdapter) {
         }
       }
 
-      const { addedNotes, addedFolders, removedNotes, removedFolders, movedNotes } = changes
-      if ([addedNotes, addedFolders, removedNotes, removedFolders, movedNotes].every((list) => list.length === 0)) return
+      const { addedNotes, addedFolders, removedNotes, removedFolders, movedNotes, renamedFolders = [] } = changes
+      if ([addedNotes, addedFolders, removedNotes, removedFolders, movedNotes, renamedFolders].every((list) => list.length === 0)) return
 
       // Copies, because the store changes its own in place
       setNotes((ns) => [...ns, ...addedNotes.map((n) => ({ ...n }))])
       setFolders((fs) => [...fs, ...addedFolders.map((f) => ({ ...f }))])
+      for (const { id, name, parentId } of renamedFolders) {
+        if (isWriting(id)) left.add(id)  // the user is renaming it here too, and that comes last
+        else setFolders((f) => f.id === id, { name, parentId })
+      }
       for (const { id, title, folderId } of movedNotes) {
         setNotes((n) => n.id === id, { title, folderId })
         if (isWriting(id)) scheduleSave(id)  // that write may put the old name back
@@ -216,7 +220,7 @@ export function createNotesStore(adapter: StorageAdapter) {
 
       takeOut(goneNotes, goneFolders)
     })
-    offerUpdateAfterMoves(changes.movedNotes)
+    offerUpdateAfterMoves(changes.movedNotes.filter((m) => !m.linksSettled))
     return left
   }
 

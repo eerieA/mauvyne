@@ -34,10 +34,23 @@ interface OpenVault {
   stopWatching: () => void
 }
 
-async function openBrowserStorage(): Promise<OpenVault> {
-  const store = createNotesStore(await createIndexedDBAdapter())
+interface BrowserEvents {
+  onBlocked: () => void  // opening waits until other tabs let go of the database
+  onUpgradeWaiting: (letGo: () => Promise<void>) => void  // another tab waits until this one lets go
+}
+
+async function openBrowserStorage(events: BrowserEvents): Promise<OpenVault> {
+  const adapter = await createIndexedDBAdapter({
+    onBlocked: events.onBlocked,
+    onUpgradeWaiting: () => events.onUpgradeWaiting(async () => {
+      await store.flush()
+      await adapter.close()
+    }),
+  })
+  const store = createNotesStore(adapter)
+  const stopWatching = adapter.watch(store.applyOutsideChanges, (e) => store.reportError('Could not read changes made in another tab', e))
   await store.load()
-  return { store, path: null, stopWatching: () => {} }
+  return { store, path: null, stopWatching }
 }
 
 async function openFolder(path: string): Promise<OpenVault> {
@@ -76,6 +89,20 @@ export default function App() {
   const [closing, setClosing] = createSignal(false)
   // Why saving failed while closing, until the user chooses what to do
   const [closeProblem, setCloseProblem] = createSignal<string>()
+  // Browser only: a newer version in another tab needs the database
+  const [waitingForTabs, setWaitingForTabs] = createSignal(false)
+  const [upgrade, setUpgrade] = createSignal<{ state: 'saving' | 'done' } | { state: 'failed'; problem: string; retry: () => void }>()
+
+  // Edits stop first, so nothing is typed after the last save
+  async function giveWay(letGo: () => Promise<void>) {
+    setUpgrade({ state: 'saving' })
+    try {
+      await letGo()
+      setUpgrade({ state: 'done' })
+    } catch (e) {
+      setUpgrade({ state: 'failed', problem: messageOf(e), retry: () => giveWay(letGo) })
+    }
+  }
 
   async function openVaultAt(path: string) {
     const opened = await openFolder(path)
@@ -92,7 +119,7 @@ export default function App() {
 
   async function openAtLaunch() {
     if (!isTauri()) {
-      setVault(await openBrowserStorage())
+      setVault(await openBrowserStorage({ onBlocked: () => setWaitingForTabs(true), onUpgradeWaiting: giveWay }))
       return
     }
     const { savedVaultPath, pickVaultPath } = await tauriStorage()
@@ -126,6 +153,10 @@ export default function App() {
   // Edits stop until the user chooses, so no key typed into the editor can answer the question
   const versionPrompt = () => vault()?.store.versionPrompt()
   const linkPrompt = () => vault()?.store.linkPrompt()
+  const failedUpgrade = () => {
+    const now = upgrade()
+    return now?.state === 'failed' ? now : undefined
+  }
 
   async function destroyWindow() {
     try {
@@ -181,6 +212,7 @@ export default function App() {
   }
   document.addEventListener('visibilitychange', saveWhenHidden)
   onCleanup(() => document.removeEventListener('visibilitychange', saveWhenHidden))
+  onCleanup(() => vault()?.stopWatching())
 
   if (isTauri()) listenForClose().catch((e) => console.error('Could not listen for the window closing:', e))
 
@@ -191,7 +223,7 @@ export default function App() {
       when={vault()}
       keyed
       fallback={
-        <Show when={openError()} fallback={<div class="loading">Loading…</div>}>
+        <Show when={openError()} fallback={<div class="loading">{waitingForTabs() ? 'Mauvyne was updated. Close its other tabs to continue here.' : 'Loading…'}</div>}>
           <div class="loading load-error" role="alert">
             <span>Could not open the vault: {openError()}</span>
             <Show when={isTauri()}>
@@ -202,7 +234,7 @@ export default function App() {
       }
     >
       {(open) => (
-        <Workspace store={open.store} vaultPath={open.path} blocked={changing() || closing() || !!versionPrompt() || !!linkPrompt()} onChangeVault={changeVault} />
+        <Workspace store={open.store} vaultPath={open.path} blocked={changing() || closing() || !!upgrade() || !!versionPrompt() || !!linkPrompt()} onChangeVault={changeVault} />
       )}
     </Show>
     {/* The questions are outside the Workspace, which is blocked while they show. Each covers the ones before it. */}
@@ -223,14 +255,40 @@ export default function App() {
         </div>
       )}
     </Show>
+    <Show when={upgrade()?.state === 'done'}>
+      <div class="modal-backdrop">
+        <div class="modal" role="alertdialog" aria-labelledby="upgrade-title">
+          <p id="upgrade-title">Mauvyne was updated in another tab</p>
+          <p class="modal-detail">Everything here is saved. Reload to continue in this tab.</p>
+          <div class="modal-actions">
+            <button class="modal-primary" onClick={() => location.reload()} autofocus>Reload</button>
+          </div>
+        </div>
+      </div>
+    </Show>
+    {/* Below the version question, because answering that can be what the save needs */}
+    <Show when={failedUpgrade()}>
+      {(failed) => (
+        <div class="modal-backdrop">
+          <div class="modal" role="alertdialog" aria-labelledby="upgrade-problem-title">
+            <p id="upgrade-problem-title">Mauvyne can't update yet</p>
+            <p class="modal-detail">Another tab has a newer version, but not everything could be saved here: {failed().problem}</p>
+            <div class="modal-actions">
+              <button onClick={() => setUpgrade(undefined)}>Keep editing</button>
+              <button class="modal-primary" onClick={() => failed().retry()} autofocus>Try again</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </Show>
     <Show when={versionPrompt()}>
       {(prompt) => (
         <div class="modal-backdrop">
           <div class="modal" role="alertdialog" aria-labelledby="version-prompt-title">
             <p id="version-prompt-title">Which version of "{prompt().title}" do you want to keep?</p>
-            <p class="modal-detail">It was changed outside Mauvyne while it had unsaved changes here. The version you don't keep is lost.</p>
+            <p class="modal-detail">It was changed {isTauri() ? 'outside Mauvyne' : 'in another tab'} while it had unsaved changes here. The version you don't keep is lost.</p>
             <div class="modal-actions">
-              <button onClick={() => prompt().useStored()}>Use the version on disk</button>
+              <button onClick={() => prompt().useStored()}>{isTauri() ? 'Use the version on disk' : 'Use the version from the other tab'}</button>
               <button onClick={() => prompt().keepMine()}>Keep my version</button>
             </div>
           </div>
