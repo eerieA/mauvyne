@@ -1,5 +1,6 @@
 import { Component, createSignal, For, Show, createMemo } from 'solid-js'
 import type { Note, Folder, NotesStore } from '../lib/notes'
+import { ContextMenu, MenuButton, type MenuPosition } from './ContextMenu'
 
 interface Props {
   store: NotesStore
@@ -49,11 +50,6 @@ interface NodeProps {
   noteRefs: Map<string, HTMLElement>
 }
 
-interface ContextMenuState {
-  x: number
-  y: number
-}
-
 const FolderNode: Component<NodeProps> = (props) => {
   const isOpen = () =>
     props.folderId === null || props.openFolderIds().has(props.folderId)
@@ -62,7 +58,7 @@ const FolderNode: Component<NodeProps> = (props) => {
   const notes = () => props.store.getNotesInFolder(props.folderId)
   const isSelected = () => props.selectedFolderId() === props.folderId
 
-  const [contextMenu, setContextMenu] = createSignal<ContextMenuState | null>(null)
+  const [contextMenu, setContextMenu] = createSignal<MenuPosition | null>(null)
   const [deletePending, setDeletePending] = createSignal(false)
   const [hiddenFiles, setHiddenFiles] = createSignal(0)
   const [editing, setEditing] = createSignal(false)
@@ -87,11 +83,15 @@ const FolderNode: Component<NodeProps> = (props) => {
     setEditing(false)
   }
 
+  function openMenuAt(position: MenuPosition) {
+    setDeletePending(false)
+    setContextMenu(position)
+  }
+
   function openContextMenu(e: MouseEvent) {
     e.preventDefault()
     e.stopPropagation()
-    setDeletePending(false)
-    setContextMenu({ x: e.clientX, y: e.clientY })
+    openMenuAt({ x: e.clientX, y: e.clientY })
   }
 
   function closeContextMenu() {
@@ -157,28 +157,24 @@ const FolderNode: Component<NodeProps> = (props) => {
             </Show>
           </div>
         </Show>
+        <Show when={props.folderId !== null && !editing()}>
+          <MenuButton label={`Menu for ${props.label}`} onOpen={openMenuAt} />
+        </Show>
       </div>
 
       <Show when={contextMenu()}>
         {(menu) => (
-          <>
-            <div class="context-menu-backdrop" onClick={closeContextMenu} />
-            <div
-              class="context-menu"
-              style={{ left: `${menu().x}px`, top: `${menu().y}px` }}
-              onKeyDown={(e) => { if (e.key === 'Escape') closeContextMenu() }}
+          <ContextMenu position={menu()} onClose={closeContextMenu}>
+            <button class="context-menu-item" onClick={() => { closeContextMenu(); startRename() }}>Rename</button>
+            <button class="context-menu-item" onClick={() => { closeContextMenu(); props.onSearchFolder(props.folderId!) }}>Search in folder</button>
+            <div class="context-menu-separator" />
+            <button
+              class={`context-menu-item${deletePending() ? ' danger' : ''}`}
+              onClick={handleDelete}
             >
-              <button class="context-menu-item" onClick={() => { closeContextMenu(); startRename() }}>Rename</button>
-              <button class="context-menu-item" onClick={() => { closeContextMenu(); props.onSearchFolder(props.folderId!) }}>Search in folder</button>
-              <div class="context-menu-separator" />
-              <button
-                class={`context-menu-item${deletePending() ? ' danger' : ''}`}
-                onClick={handleDelete}
-              >
-                {deletePending() ? confirmLabel() : `Delete "${props.label}"`}
-              </button>
-            </div>
-          </>
+              {deletePending() ? confirmLabel() : `Delete "${props.label}"`}
+            </button>
+          </ContextMenu>
         )}
       </Show>
 
@@ -228,7 +224,7 @@ interface NoteItemProps {
 const NoteItem: Component<NoteItemProps> = (props) => {
   const [editing, setEditing] = createSignal(false)
   const [draft, setDraft] = createSignal('')
-  const [contextMenu, setContextMenu] = createSignal<ContextMenuState | null>(null)
+  const [contextMenu, setContextMenu] = createSignal<MenuPosition | null>(null)
   const [deletePending, setDeletePending] = createSignal(false)
 
   const isActive = () => props.store.currentId() === props.note.id
@@ -251,11 +247,15 @@ const NoteItem: Component<NoteItemProps> = (props) => {
     setEditing(false)
   }
 
+  function openMenuAt(position: MenuPosition) {
+    setDeletePending(false)
+    setContextMenu(position)
+  }
+
   function openContextMenu(e: MouseEvent) {
     e.preventDefault()
     e.stopPropagation()
-    setDeletePending(false)
-    setContextMenu({ x: e.clientX, y: e.clientY })
+    openMenuAt({ x: e.clientX, y: e.clientY })
   }
 
   function closeContextMenu() {
@@ -288,6 +288,8 @@ const NoteItem: Component<NoteItemProps> = (props) => {
           <input
             class="note-rename-input"
             value={draft()}
+            onClick={(e) => e.stopPropagation()}  // the row opens the note
+            onDblClick={(e) => e.stopPropagation()}
             onInput={(e) => setDraft(e.currentTarget.value)}
             onBlur={commitRename}
             onKeyDown={(e) => {
@@ -301,27 +303,23 @@ const NoteItem: Component<NoteItemProps> = (props) => {
           </Show>
         </div>
       </Show>
+      <Show when={!editing()}>
+        <MenuButton label={`Menu for ${props.note.title}`} onOpen={openMenuAt} />
+      </Show>
 
       <Show when={contextMenu()}>
         {(menu) => (
-          <>
-            <div class="context-menu-backdrop" onClick={closeContextMenu} />
-            <div
-              class="context-menu"
-              style={{ left: `${menu().x}px`, top: `${menu().y}px` }}
-              onKeyDown={(e) => { if (e.key === 'Escape') closeContextMenu() }}
+          <ContextMenu position={menu()} onClose={closeContextMenu}>
+            <button class="context-menu-item" onClick={() => { props.onOpenTab(props.note.id); closeContextMenu() }}>Open in tab</button>
+            <button class="context-menu-item" onClick={() => { closeContextMenu(); startRename() }}>Rename</button>
+            <div class="context-menu-separator" />
+            <button
+              class={`context-menu-item${deletePending() ? ' danger' : ''}`}
+              onClick={handleDelete}
             >
-              <button class="context-menu-item" onClick={() => { props.onOpenTab(props.note.id); closeContextMenu() }}>Open in tab</button>
-              <button class="context-menu-item" onClick={() => { closeContextMenu(); startRename() }}>Rename</button>
-              <div class="context-menu-separator" />
-              <button
-                class={`context-menu-item${deletePending() ? ' danger' : ''}`}
-                onClick={handleDelete}
-              >
-                {deletePending() ? 'Confirm delete?' : `Delete "${props.note.title}"`}
-              </button>
-            </div>
-          </>
+              {deletePending() ? 'Confirm delete?' : `Delete "${props.note.title}"`}
+            </button>
+          </ContextMenu>
         )}
       </Show>
     </div>

@@ -1,5 +1,6 @@
 import type { Folder, Note, StorageAdapter } from './storage'
 import { folderIdsWithin } from './folderPaths'
+import { newId } from './ids'
 
 const DB_NAME = 'mauvyne'
 const DB_VERSION = 2
@@ -40,7 +41,7 @@ function openDB(): Promise<IDBDatabase> {
             for (let i = 0; i < parts.length; i++) {
               const path = parts.slice(0, i + 1).join('/')
               if (!pathToId.has(path)) {
-                const id = crypto.randomUUID()
+                const id = newId()
                 pathToId.set(path, id)
                 folderStore.put({ id, name: parts[i], parentId })
               }

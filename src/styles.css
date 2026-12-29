@@ -8,6 +8,11 @@ html, body, #root {
   height: 100%;
 }
 
+/* Leaves out what an on-screen keyboard covers. Set in visibleArea.ts. */
+#root {
+  padding: var(--covered-top, 0px) 0 var(--covered-bottom, 0px);
+}
+
 body {
   font-family: system-ui, sans-serif;
   background: #1a1a1a;
@@ -41,7 +46,7 @@ body {
 
 .notices {
   position: fixed;
-  bottom: 1rem;
+  bottom: calc(1rem + var(--covered-bottom, 0px));
   left: 50%;
   transform: translateX(-50%);
   z-index: 200;
@@ -451,8 +456,15 @@ body {
   z-index: 100;
 }
 
+/* At --x and --y, moved back by as much as it would go past the right or bottom edge */
 .context-menu {
   position: fixed;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(min(0px, 100vw - var(--x) - 100%), min(0px, 100vh - var(--covered-bottom, 0px) - var(--y) - 100%));
+  width: max-content;
+  max-width: min(20rem, 100vw);
+  overflow-wrap: anywhere;
   z-index: 101;
   background: #252525;
   border: 1px solid #3a3a3a;
@@ -492,6 +504,16 @@ body {
   height: 1px;
   background: #3a3a3a;
   margin: 0.25rem 0;
+}
+
+.menu-button {
+  display: none;
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  color: #999;
+  font-size: 1.1rem;
+  line-height: 1;
 }
 
 /* ── Tab strip ── */
@@ -568,15 +590,20 @@ body {
 }
 
 .editor-breadcrumb {
+  display: flex;
+  align-items: center;
   padding: 0.35rem 1.5rem;
   font-size: 0.75rem;
   color: #555;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   border-bottom: 1px solid #252525;
   background: #1e1e1e;
   user-select: none;
+}
+
+.breadcrumb-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .editor-breadcrumb .breadcrumb-title {
@@ -842,4 +869,133 @@ body {
   padding: 0.5rem;
   color: #e07070;
   font-size: 0.85rem;
+}
+
+/* ── Narrow layout: the sidebar, the editor or the preview, one at a time ── */
+
+.narrow-only {
+  display: none;
+}
+
+/* Hidden parts keep their size and place, so their scroll position and cursor stay too */
+@media (width < 900px) {
+  .workspace {
+    display: grid;
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+    position: relative;
+  }
+
+  .editor-pane { display: contents; }
+  .tab-strip { grid-area: 1 / 1; }
+  .editor-breadcrumb { grid-area: 2 / 1; }
+  .editor, .preview { grid-area: 3 / 1; min-width: 0; }
+
+  .preview {
+    max-width: none;
+    padding: 1.5rem;
+    overflow-wrap: break-word;
+  }
+
+  .sidebar {
+    position: absolute;
+    inset: 0;
+    width: auto;
+    border-right: none;
+  }
+
+  .workspace:not(.show-sidebar) .sidebar,
+  .workspace:not(.show-edit) .editor,
+  .workspace:not(.show-preview) .preview,
+  .show-sidebar :is(.tab-strip, .editor-breadcrumb) {
+    visibility: hidden;
+  }
+
+  .narrow-only { display: block; }
+
+  .sidebar-close {
+    padding: 0.6rem 0.75rem;
+    background: none;
+    border: none;
+    border-bottom: 1px solid #2a2a2a;
+    color: #7cb9e8;
+    font: inherit;
+    font-size: 0.85rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .editor-breadcrumb {
+    gap: 0.5rem;
+    padding: 0.25rem 0.5rem;
+  }
+
+  /* The folders give up their space first, so a long path can't hide the title */
+  .breadcrumb-path { display: flex; min-width: 0; }
+  .breadcrumb-path > span { overflow: hidden; text-overflow: ellipsis; flex: 0 1000 auto; }
+  .breadcrumb-path > .breadcrumb-title { flex: 0 1 auto; }
+  .breadcrumb-pin { flex-shrink: 0; margin-left: 0; }
+
+  .sidebar-open,
+  .mode-toggle button {
+    background: none;
+    border: 1px solid #333;
+    border-radius: 4px;
+    padding: 0.25rem 0.6rem;
+    color: #aaa;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .mode-toggle {
+    display: flex;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+
+  .mode-toggle button:first-child { border-radius: 4px 0 0 4px; }
+  .mode-toggle button:last-child { border-radius: 0 4px 4px 0; border-left: none; }
+  .mode-toggle button[aria-pressed="true"] { background: #2a3a4a; color: #7cb9e8; }
+}
+
+/* ── Touch screens: finger-sized targets, and text Safari doesn't zoom in on (16px or more) ── */
+
+@media (pointer: coarse) {
+  .sidebar input,
+  .editor .cm-scroller,
+  .editor .cm-panels .cm-textfield {
+    font-size: 16px;
+  }
+
+  .sidebar button,
+  .editor-breadcrumb button,
+  .tab-close,
+  .notice button,
+  .modal-actions button,
+  .load-error button,
+  .editor .cm-panels .cm-button,
+  .editor .cm-panel.cm-search [name="close"] {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .sidebar input,
+  .editor .cm-panels .cm-textfield { min-height: 44px; }
+  .folder-label, .note-item { min-height: 44px; font-size: 0.95rem; }
+  .folder-label { padding-block: 0; padding-right: 2px; }
+  .folder-caret { width: 44px; margin-block: 0; font-size: 0.9rem; }
+  .note-item { padding: 0 0 0 calc(44px - 0.2rem); }
+  .menu-button { display: block; }
+  .sidebar .context-menu-item { padding-block: 0.7rem; font-size: 0.95rem; }
+
+  .search-scope { align-items: center; }
+  .search-scope-name { padding-block: 0; }
+  .search-result { padding: 0 0 0.25rem 0.75rem; }
+  .search-snippet, .search-total { padding: 0.6rem 0.75rem 0.6rem 0; margin-top: 0; font-size: 0.85rem; }
+
+  .tab { height: 44px; padding-right: 0; }
+  .breadcrumb-pin { opacity: 0.8; }
+
+  .editor .cm-tooltip.cm-tooltip-autocomplete > ul > li { padding: 0.9rem 0.75rem; }
+  .editor .cm-panel.cm-search label { display: inline-flex; align-items: center; min-height: 44px; }
+  .editor .cm-panel.cm-search [type="checkbox"] { width: 20px; height: 20px; }
 }

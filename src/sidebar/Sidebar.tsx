@@ -3,13 +3,19 @@ import type { NotesStore } from '../lib/notes'
 import { folderChain, folderIdsWithin } from '../lib/folderPaths'
 import { searchNotes, textMatches, type Range } from '../lib/search'
 import FolderTree from './FolderTree'
+import { ContextMenu, MenuButton, type MenuPosition } from './ContextMenu'
 
 interface Props {
   store: NotesStore
+  // Each opens a note, which closes the sidebar in the narrow layout
+  onOpenNote: (id: string) => void
+  onOpenNewNote: (id: string) => void
   onOpenTab: (id: string) => void
   onOpenAt: (id: string, range: Range, find?: boolean) => void
   vaultPath: string | null  // null in browser mode, which has no vault
   onChangeVault: () => void
+  onReveal: () => void  // the folder tree has to show, whatever is open
+  onClose: () => void
 }
 
 const MAX_RESULTS = 100
@@ -90,12 +96,19 @@ const Sidebar: Component<Props> = (props) => {
   // At the match, if there is one in the text
   function openResult(id: string, match: Range | undefined) {
     if (match) props.onOpenAt(id, match)
-    else props.store.setCurrentId(id)
+    else props.onOpenNote(id)
   }
 
-  // Single entry point for all note navigation
-  function navigateToNote(id: string) {
+  function revealInTree(id: string) {
+    setQuery('')
+    setSearchFolderId(null)
     props.store.setCurrentId(id)
+    showInTree(id)
+    props.onReveal()
+  }
+
+  // Expands the note's folders and scrolls to it
+  function showInTree(id: string) {
     const note = props.store.notes.find((n) => n.id === id)
     if (!note) return
     // Expand all ancestors
@@ -115,12 +128,12 @@ const Sidebar: Component<Props> = (props) => {
 
   onMount(() => {
     const id = props.store.currentId()
-    if (id) navigateToNote(id)
+    if (id) showInTree(id)
   })
 
   createEffect(() => {
     const id = props.store.currentId()
-    if (id) navigateToNote(id)
+    if (id) showInTree(id)
   })
 
   // The selected folder can be deleted, or removed again when storage refuses to create it.
@@ -142,7 +155,7 @@ const Sidebar: Component<Props> = (props) => {
 
   function handleNewNote() {
     const note = props.store.createNote(selectedFolderId())
-    navigateToNote(note.id)
+    props.onOpenNewNote(note.id)
   }
 
   function handleNewFolder() {
@@ -163,6 +176,9 @@ const Sidebar: Component<Props> = (props) => {
 
   return (
     <div class="sidebar">
+      <Show when={props.store.currentId() !== null}>
+        <button class="sidebar-close narrow-only" onClick={props.onClose}>‹ Back to note</button>
+      </Show>
       <div class="sidebar-search">
         <input
           ref={searchBox}
@@ -187,13 +203,14 @@ const Sidebar: Component<Props> = (props) => {
           <For each={[...shownResults().keys()]}>
             {(note) => {
               const result = () => shownResults().get(note)
+              const [menu, setMenu] = createSignal<MenuPosition | null>(null)
               return <div
                 class={`note-item search-result${props.store.currentId() === note.id ? ' active' : ''}`}
                 onClick={() => openResult(note.id, result()?.snippets[0]?.position)}
-                onDblClick={() => {
-                  setQuery('')
-                  setSearchFolderId(null)
-                  navigateToNote(note.id)
+                onDblClick={() => revealInTree(note.id)}
+                onContextMenu={(e) => {
+                  e.preventDefault()
+                  setMenu({ x: e.clientX, y: e.clientY })
                 }}
                 title="Click to open, double-click to reveal in folder tree"
               >
@@ -202,6 +219,7 @@ const Sidebar: Component<Props> = (props) => {
                     <Highlighted text={note.title} matches={result()?.titleMatches ?? []} />
                   </span>
                   <span class="note-folder-badge" title={folderBadge(note.folderId)}>{folderBadge(note.folderId)}</span>
+                  <MenuButton label={`Menu for ${note.title}`} onOpen={setMenu} />
                 </div>
                 <Index each={result()?.snippets}>
                   {(snippet) => (
@@ -228,6 +246,13 @@ const Sidebar: Component<Props> = (props) => {
                     title="Click to go through all matches, double-click to reveal in folder tree"
                   >All {result()?.total} matches</div>
                 </Show>
+                <Show when={menu()}>
+                  {(position) => (
+                    <ContextMenu position={position()} onClose={() => setMenu(null)}>
+                      <button class="context-menu-item" onClick={() => { setMenu(null); revealInTree(note.id) }}>Show in folder tree</button>
+                    </ContextMenu>
+                  )}
+                </Show>
               </div>
             }}
           </For>
@@ -248,7 +273,7 @@ const Sidebar: Component<Props> = (props) => {
             openFolderIds={openFolderIds}
             onToggleFolder={handleToggleFolder}
             onSearchFolder={searchInFolder}
-            onNavigateNote={navigateToNote}
+            onNavigateNote={props.onOpenNote}
             onOpenTab={onOpenTab}
             noteRefs={noteRefs}
           />

@@ -79,6 +79,7 @@ Run these in the Tauri desktop app after any significant change. Browser mode sh
 ## 11. Tab strip
 
 - With no tabs open, verify the tab strip is not visible.
+- Right-click a note close to the bottom right of a small window, then choose `Delete`. Verify the whole menu stays in the window, also when its text changes to `Confirm delete?`.
 - Right-click a note in the sidebar. Verify the context menu appears with an "Open in tab" item.
 - Click outside the context menu (or press Escape). Verify it dismisses without opening a tab.
 - Right-click the same note and select "Open in tab". Verify the tab strip appears with one tab, the note is navigated to, and the tab is highlighted as active.
@@ -223,3 +224,18 @@ Desktop app, with a scratch vault. Have a note `Hub` that links to `[[Plan]]`, `
 - With the find panel open, replace one match and then all of them. Verify the preview and the note's file change, and that Ctrl+Z in the text brings the words back, in the file too.
 - Type in a note, open the find panel, and switch to another note and back. Verify the other note has no panel, the first one still has it, and Ctrl+Z in its text still takes back what you typed.
 - In the release build, with a vault of 2,000 notes, search for `e`. Verify results show without a noticeable delay, with a line below them saying how many more notes match. Leave the search open and type in a note. Verify typing doesn't lag.
+
+## 23. Narrow windows and touch screens
+
+Run this in the phone and tablet views of a browser's dev tools, with `npm run dev`, and then on real devices on the same Wi-Fi, with `npm run dev -- --host`.
+
+- Make a desktop window narrower than 900px. Verify only the note shows, with `☰` and an Edit/Preview toggle above it. Make it wide again: the sidebar, editor and preview are side by side and the two buttons are gone.
+- In the narrow window, right-click a note in the sidebar and rename it. Verify the sidebar stays open while you type and click in the name.
+- In a phone view, scroll down in a note, switch to Preview and back, and open the sidebar and go back. Verify the editor is still where you left it.
+- Follow a link in Preview. Verify the other note opens in Preview. Tap `+ Note`: it opens in Edit.
+- Using only taps, create, rename, open in a tab and delete a note and a folder. Search in a folder, and show a search result in the folder tree. Verify each row's `⋯` menu stays on the screen, also for the lowest row.
+- Open a note in a folder with a long path. Verify its title still shows above the text, and nothing scrolls sideways.
+- Turn a tablet from upright to sideways with a note open. Verify all three parts show, with the same note.
+- On a real device, tap a line low on the screen in a long note. Verify the line stays above the keyboard while you type. Type `[[` there: the list of notes is above the keyboard and can be tapped. Tap `All ... matches` in a search result: the find panel is above the keyboard.
+- On a real device, tap each of these text fields in turn: the empty search box, the name field after choosing `Rename` in a note's `⋯` menu, and the text of an open note. Verify the page doesn't zoom in on any of them. Then zoom in with two fingers: the layout doesn't jump.
+- On a real device, type a word and go straight to the home screen. Remove the browser from the recent apps and open Mauvyne again. Verify the word is there.

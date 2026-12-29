@@ -73,7 +73,7 @@ Neither is worth a forced update. Mermaid needs `katex`, its advisory only matte
 ### Quitting without a window close can lose the last edit
 **File:** `src/App.tsx`
 
-Saving before exit relies on Tauri's close-requested event. Cmd+Q on macOS and signing out or shutting down on Windows end the app without that event, and browser mode has no equivalent, so text typed in the last 300 ms before any of these is lost.
+Saving before exit relies on Tauri's close-requested event. Cmd+Q on macOS and signing out or shutting down on Windows end the app without that event, so text typed in the last 300 ms before either can be lost. In browser mode, and when a window is hidden first, a save starts when the page is hidden, but nothing can wait for it to finish.
 
 ---
 

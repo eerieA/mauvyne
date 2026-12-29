@@ -175,6 +175,13 @@ export default function App() {
     console.error('Could not open the vault:', e)
     setOpenError(messageOf(e))
   })
+  // A phone can end a hidden page without another event. The store shows and keeps what can't be saved.
+  function saveWhenHidden() {
+    if (document.visibilityState === 'hidden') vault()?.store.flush().catch(() => {})
+  }
+  document.addEventListener('visibilitychange', saveWhenHidden)
+  onCleanup(() => document.removeEventListener('visibilitychange', saveWhenHidden))
+
   if (isTauri()) listenForClose().catch((e) => console.error('Could not listen for the window closing:', e))
 
   return (
@@ -262,9 +269,25 @@ function Workspace(props: WorkspaceProps) {
   const [target, setTarget] = createSignal<EditorTarget>()
   let debounceTimer: ReturnType<typeof setTimeout> | undefined
 
+  // What the narrow layout shows. The styles decide when that layout applies; in a wide window
+  // these change nothing.
+  const [sidebarOpen, setSidebarOpen] = createSignal(false)
+  const [mode, setMode] = createSignal<'edit' | 'preview'>('edit')
+  createEffect(() => { if (store.currentId() === null) setSidebarOpen(true) })
+
+  function openNote(id: string) {
+    store.setCurrentId(id)
+    setSidebarOpen(false)
+  }
+
+  function openNewNote(id: string) {
+    setMode('edit')
+    openNote(id)
+  }
+
   function openTab(id: string) {
     setOpenTabIds((prev) => prev.includes(id) ? prev : [...prev, id])
-    store.setCurrentId(id)
+    openNote(id)
   }
 
   function closeTab(id: string) {
@@ -278,7 +301,8 @@ function Workspace(props: WorkspaceProps) {
   }
 
   function openAt(noteId: string, range: Range, find?: boolean) {
-    store.setCurrentId(noteId)
+    setMode('edit')  // the match is selected in the editor
+    openNote(noteId)
     setTarget({ noteId, range, find })
   }
 
@@ -340,8 +364,18 @@ function Workspace(props: WorkspaceProps) {
   }
 
   return (
-    <div class="workspace" inert={props.blocked}>
-      <Sidebar store={store} onOpenTab={openTab} onOpenAt={openAt} vaultPath={props.vaultPath} onChangeVault={props.onChangeVault} />
+    <div class={`workspace show-${sidebarOpen() ? 'sidebar' : mode()}`} inert={props.blocked}>
+      <Sidebar
+        store={store}
+        onOpenNote={openNote}
+        onOpenNewNote={openNewNote}
+        onOpenTab={openTab}
+        onOpenAt={openAt}
+        vaultPath={props.vaultPath}
+        onChangeVault={props.onChangeVault}
+        onReveal={() => setSidebarOpen(true)}
+        onClose={() => setSidebarOpen(false)}
+      />
       <div class="editor-pane">
         <Show when={openTabs().length > 0}>
           <TabStrip
@@ -352,12 +386,19 @@ function Workspace(props: WorkspaceProps) {
           />
         </Show>
         <div class="editor-breadcrumb">
-          {breadcrumb()}<span class="breadcrumb-title">{store.currentNote()?.title ?? ''}</span>
+          <button class="sidebar-open narrow-only" aria-label="Show notes and folders" onClick={() => setSidebarOpen(true)}>☰</button>
+          <span class="breadcrumb-path">
+            <span>{breadcrumb()}</span><span class="breadcrumb-title">{store.currentNote()?.title ?? ''}</span>
+          </span>
           <Show when={openTabIds().length > 0 && store.currentId() !== null && !openTabIds().includes(store.currentId()!)}>
             <button class="breadcrumb-pin" title="Not opened as a tab - click to open" onClick={() => openTab(store.currentId()!)}>
               <img src={pinIcon} width="13" height="13" alt="pin" />
             </button>
           </Show>
+          <div class="mode-toggle narrow-only" role="group" aria-label="View">
+            <button aria-pressed={mode() === 'edit'} onClick={() => setMode('edit')}>Edit</button>
+            <button aria-pressed={mode() === 'preview'} onClick={() => setMode('preview')}>Preview</button>
+          </div>
         </div>
         <Editor note={store.currentNote()} target={target()} onInput={handleInput} notes={store.notes as Note[]} links={links()} />
       </div>

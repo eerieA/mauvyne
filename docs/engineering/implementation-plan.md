@@ -126,18 +126,18 @@ The design depends on behavior that Google's documentation doesn't settle. Test 
 
 ### Phase 2 - Browser mode on a phone
 
-1. **One thing at a time.** When the window is too narrow for the sidebar, editor and preview side by side, show one of them. The breadcrumb row gets a button that opens the sidebar, and an Edit/Preview toggle, which v6 also puts there. Opening a note closes the sidebar. The same layout applies to a narrow desktop window.
+1. **One thing at a time.** When the window is too narrow for the sidebar, editor and preview side by side (under 900px, which includes most tablets held upright), show one of them. The breadcrumb row gets a button that opens the sidebar, and an Edit/Preview toggle, which v6 also puts there. Opening a note closes the sidebar. The same layout applies to a narrow desktop window.
 2. **No action that needs a mouse.** Renaming, deleting, opening in a tab, searching in a folder and revealing a search result now need a right-click or a double-click. On touch screens each row gets a button that opens its menu, and search results get a menu with **Show in folder tree**. Menus stay inside the screen.
 3. **Touch sizes.** Buttons and rows are large enough for a finger. Text fields and the editor use at least 16px text, because Safari on iPhone zooms in on smaller fields.
 4. **The on-screen keyboard** must not cover the line being typed, the find panel or the link picker.
 5. **Save when the page is hidden.** Call the store's `flush` on `visibilitychange`, because a phone can end a hidden page [without another event](https://developer.mozilla.org/en-US/docs/Web/API/Document/visibilitychange_event). This also narrows the open issue about quitting in [tech-debt.md](tech-debt.md).
-6. **Build for Safari too.** The build targets only `chrome105` now.
+6. **Build for Safari too.** The build targeted only `chrome105`. Safari needs at least 16.4, because of Mermaid's regular expressions.
 
 Leave out until the trial shows it is missed: a toolbar for Markdown symbols and `[[`, undo and redo buttons, and swipe gestures.
 
-**Files changed:** `src/App.tsx`, `src/sidebar/Sidebar.tsx`, `src/sidebar/FolderTree.tsx`, `src/editor/Editor.tsx`, `src/styles.css`, `index.html`, `vite.config.ts`.
+**Files changed:** `src/App.tsx`, `src/sidebar/Sidebar.tsx`, `src/sidebar/FolderTree.tsx`, `src/sidebar/ContextMenu.tsx` (new), `src/visibleArea.ts` (new, what an on-screen keyboard covers), `src/editor/Editor.tsx`, `src/main.tsx`, `src/styles.css`, `vite.config.ts`.
 
-**Verify:** tests that opening a note closes the sidebar, that every menu action works without a right-click or double-click, and that hiding the page saves pending text. By hand in a browser's phone and tablet views: create, rename, move through and delete notes and folders, search, and follow a link. Real devices follow in phase 3, because over plain HTTP the browser withholds features Mauvyne uses for note ids and hashes, and the dev server has no HTTPS.
+**Verify:** tests that opening a note closes the sidebar, that every menu action works without a right-click or double-click, and that hiding the page saves pending text. By hand in a browser's phone and tablet views: create, rename, move through and delete notes and folders, search, and follow a link. Then on an iPad and an Android phone, which is the only way to check the on-screen keyboard (step 4). `npm run dev -- --host` serves both over Wi-Fi. That is plain HTTP, so features browsers keep for HTTPS, such as installing and working offline, wait for phase 3.
 
 ### Phase 3 - The website, offline
 

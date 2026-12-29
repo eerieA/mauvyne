@@ -210,7 +210,7 @@ describe('changing the vault', () => {
     const { createNotesStore } = await import('../notes')
     const { createTauriAdapter } = await import('../storage-tauri')
     const store = createNotesStore(createTauriAdapter('/old'))
-    dispose = render(() => <Sidebar store={store} onOpenTab={() => {}} onOpenAt={() => {}} vaultPath={null} onChangeVault={() => {}} />, document.body)
+    dispose = render(() => <Sidebar store={store} onOpenNote={() => {}} onOpenNewNote={() => {}} onOpenTab={() => {}} onOpenAt={() => {}} vaultPath={null} onChangeVault={() => {}} onReveal={() => {}} onClose={() => {}} />, document.body)
     expect(button('+ Note')).toBeDefined()
     expect(button('Change vault')).toBeUndefined()
   })
@@ -629,5 +629,163 @@ describe('closing the window', () => {
     button('Close anyway')!.click()
     await destroyed()
     expect(tauri.log).toEqual(['destroy'])
+  })
+})
+
+// The styles that act on this, and hide the row menu buttons without a touch screen, are checked by hand
+describe('the narrow layout and row menus', () => {
+  const showing = () => document.querySelector('.workspace')!.className.replace('workspace show-', '')
+  const labelled = (label: string) => document.querySelector<HTMLElement>(`[aria-label="${label}"]`)
+  const row = (title: string) => [...document.querySelectorAll<HTMLElement>('.note-item')].find((r) => r.textContent!.includes(title))
+  const shown = () => document.querySelector('.breadcrumb-title')!.textContent
+  const openSidebar = () => labelled('Show notes and folders')!.click()
+
+  function fill(selector: string, value: string) {
+    const box = document.querySelector<HTMLInputElement>(selector)!
+    box.value = value
+    box.dispatchEvent(new InputEvent('input', { bubbles: true }))
+    return box
+  }
+
+  function choose(item: string, action: string) {
+    labelled(`Menu for ${item}`)!.click()
+    button(action)!.click()
+  }
+
+  function rename(item: string, name: string) {
+    choose(item, 'Rename')
+    fill('.note-rename-input', name).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  }
+
+  // "Note in /old" is open. Also a note "Plan" in the root, and a folder "Work" with a note "Task".
+  async function startWithNotes() {
+    await start()
+    tauri.watching.get('/old')!({
+      changedNotes: [], removedNotes: [], removedFolders: [], movedNotes: [],
+      addedFolders: [{ id: 'work', name: 'Work', parentId: null }],
+      addedNotes: [
+        { id: 'p', title: 'Plan', content: 'some word', folderId: null, updatedAt: 1 },
+        { id: 't', title: 'Task', content: 'text', folderId: 'work', updatedAt: 1 },
+      ],
+    })
+    openSidebar()
+    expect(showing()).toBe('sidebar')
+  }
+
+  it('starts with the open note, and goes to the sidebar and back', async () => {
+    await start()
+    expect(showing()).toBe('edit')
+    openSidebar()
+    expect(showing()).toBe('sidebar')
+    button('‹ Back to note')!.click()
+    expect(showing()).toBe('edit')
+  })
+
+  it.each<[string, () => void, string]>([
+    ['a note in the tree', () => row('Plan')!.click(), 'Plan'],
+    ['the note that is already open', () => row('Note in /old')!.click(), 'Note in /old'],
+    ['a new note', () => button('+ Note')!.click(), 'Untitled'],
+    ['a note in a tab', () => choose('Plan', 'Open in tab'), 'Plan'],
+    ['a search result by its title', () => { fill('.sidebar-search input', 'plan'); row('Plan')!.click() }, 'Plan'],
+    ['a search result by its text', () => { fill('.sidebar-search input', 'word'); row('Plan')!.click() }, 'Plan'],
+  ])('closes the sidebar on opening %s', async (_, open, title) => {
+    await startWithNotes()
+    open()
+    expect([showing(), shown()]).toEqual(['edit', title])
+  })
+
+  it('creates notes and folders over plain HTTP, where browsers have no crypto.randomUUID', async () => {
+    await startWithNotes()
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) })
+    try {
+      button('+ Folder')!.click()
+      fill('.new-folder-input input', 'New').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+      expect(labelled('Menu for New')).not.toBeNull()
+      button('+ Note')!.click()
+      expect([showing(), shown()]).toEqual(['edit', 'Untitled'])
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('stays in the preview when a note is opened, but not for a new note or a match', async () => {
+    await startWithNotes()
+    button('Preview')!.click()
+    row('Plan')!.click()
+    expect(showing()).toBe('preview')
+    button('+ Note')!.click()
+    expect(showing()).toBe('edit')
+
+    button('Preview')!.click()
+    fill('.sidebar-search input', 'word')
+    row('Plan')!.click()
+    expect(showing()).toBe('edit')
+  })
+
+  it('shows the sidebar when no note is open', async () => {
+    await startWithNotes()
+    choose('Plan', 'Open in tab')
+    document.querySelector<HTMLElement>('.tab-close')!.click()
+    expect(showing()).toBe('sidebar')
+    expect(button('‹ Back to note')).toBeUndefined()
+  })
+
+  it('renames and deletes a note from its menu button, without opening it', async () => {
+    await startWithNotes()
+    choose('Plan', 'Rename')
+    document.querySelector<HTMLElement>('.note-rename-input')!.click()  // to place the cursor
+    expect([showing(), shown()]).toEqual(['sidebar', 'Note in /old'])
+    document.querySelector('.note-rename-input')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+
+    rename('Plan', 'Plot')
+    expect(row('Plot')).toBeDefined()
+    choose('Plot', 'Delete "Plot"')
+    button('Confirm delete?')!.click()
+    expect(row('Plot')).toBeUndefined()
+    expect([showing(), shown()]).toEqual(['sidebar', 'Note in /old'])
+  })
+
+  it('closes a menu by a click beside it, without opening its note', async () => {
+    await startWithNotes()
+    labelled('Menu for Plan')!.click()
+    document.querySelector<HTMLElement>('.context-menu-backdrop')!.click()
+    expect(document.querySelector('.context-menu')).toBeNull()
+    expect([showing(), shown()]).toEqual(['sidebar', 'Note in /old'])
+  })
+
+  it('renames, searches in and deletes a folder from its menu button', async () => {
+    await startWithNotes()
+    rename('Work', 'Jobs')
+    choose('Jobs', 'Search in folder')
+    expect(document.querySelector('.search-scope-name')?.textContent).toBe('in Jobs')
+    choose('Jobs', 'Delete "Jobs"')
+    await vi.waitFor(() => expect(button('Confirm delete?')).toBeDefined())
+    button('Confirm delete?')!.click()
+    expect(text()).not.toContain('Jobs')
+    expect(showing()).toBe('sidebar')
+  })
+
+  it.each<[string, () => void]>([
+    ['its menu button', () => labelled('Menu for Task')!.click()],
+    ['a right-click', () => row('Task')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }))],
+  ])('shows a search result in the folder tree from %s', async (_, openMenu) => {
+    await startWithNotes()
+    fill('.sidebar-search input', 'task')
+    openMenu()
+    button('Show in folder tree')!.click()
+    expect(document.querySelector('.search-result')).toBeNull()
+    expect(row('Task')!.classList.contains('active')).toBe(true)
+    expect(showing()).toBe('sidebar')
+  })
+})
+
+describe('hiding the page', () => {
+  it('saves text typed just before', async () => {
+    await start()
+    type('just typed')
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+    document.dispatchEvent(new Event('visibilitychange'))
+    visibility.mockRestore()
+    await vi.waitFor(() => expect(tauri.log).toEqual(['save /old: just typed']), { timeout: 100 })  // typing alone saves after 300 ms
   })
 })

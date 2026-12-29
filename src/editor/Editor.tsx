@@ -1,5 +1,5 @@
 import { Component, createEffect, on, onCleanup, onMount } from 'solid-js'
-import { EditorView, keymap } from '@codemirror/view'
+import { EditorView, keymap, tooltips } from '@codemirror/view'
 import { EditorState } from '@codemirror/state'
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
@@ -8,6 +8,7 @@ import { openSearchPanel, search, searchKeymap, SearchQuery, setSearchQuery } fr
 import { oneDark } from '@codemirror/theme-one-dark'
 import { wikilinkAutocomplete } from './wikilinkCompletion'
 import { externalChange } from './externalChange'
+import { currentCoveredEdges } from '../visibleArea'
 import type { Note } from '../lib/storage'
 import type { Range } from '../lib/search'
 import type { LinkIndex } from '../lib/wikilinks'
@@ -22,6 +23,13 @@ interface Props {
   onInput: (value: string) => void
   notes: Note[]
   links: LinkIndex
+}
+
+// Where the link picker may show: above an on-screen keyboard
+function visibleSpace() {
+  const { clientWidth, clientHeight } = document.documentElement
+  const { top, bottom } = currentCoveredEdges()
+  return { top, left: 0, bottom: clientHeight - bottom, right: clientWidth }
 }
 
 const Editor: Component<Props> = (props) => {
@@ -41,6 +49,7 @@ const Editor: Component<Props> = (props) => {
         markdown({ codeLanguages: languages }),
         oneDark,
         EditorView.lineWrapping,
+        tooltips({ tooltipSpace: visibleSpace }),
         wikilinkAutocomplete(() => props.notes, () => props.links),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
@@ -57,7 +66,14 @@ const Editor: Component<Props> = (props) => {
     openSearchPanel(view)
   }
 
+  // The keyboard opens after the tap that placed the cursor, and can cover it
+  function keepCursorVisible() {
+    if (!view.hasFocus || currentCoveredEdges().bottom === 0) return
+    view.dispatch({ effects: EditorView.scrollIntoView(view.state.selection.main.head) })
+  }
+
   onMount(() => {
+    window.visualViewport?.addEventListener('resize', keepCursorVisible)
     view = new EditorView({ parent: container })
     if (props.note) {
       const state = makeState(props.note)
@@ -107,7 +123,10 @@ const Editor: Component<Props> = (props) => {
     else view.focus()
   }))
 
-  onCleanup(() => view?.destroy())
+  onCleanup(() => {
+    window.visualViewport?.removeEventListener('resize', keepCursorVisible)
+    view?.destroy()
+  })
 
   return <div class="editor" ref={container} />
 }

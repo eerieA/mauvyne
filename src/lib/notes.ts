@@ -2,6 +2,7 @@ import { batch, createSignal } from 'solid-js'
 import { createStore, produce } from 'solid-js/store'
 import { ChangedOutsideError, type Note, type Folder, type MovedNote, type OutsideChanges, type StorageAdapter, type UnreadableItem } from './storage'
 import { folderChain, folderIdsWithin } from './folderPaths'
+import { newId } from './ids'
 import { linkIndex, linkIndexBefore, planLinkUpdates, type LinkIndex } from './wikilinks'
 import { freeTitle, isSkippedFolder, nameProblem, sameTitle } from './titles'
 
@@ -390,7 +391,7 @@ export function createNotesStore(adapter: StorageAdapter) {
     const before = currentLinks()
     const siblingTitles = notes.filter((n) => n.folderId === folderId).map((n) => n.title)
     const note: Note = {
-      id: crypto.randomUUID(),
+      id: newId(),
       title: freeTitle('Untitled', siblingTitles),
       content: '',
       folderId,
@@ -415,7 +416,7 @@ export function createNotesStore(adapter: StorageAdapter) {
   // the folder it is removed again, because notes created in it could never be saved.
   function createFolder(name: string, parentId: string | null): Folder | undefined {
     if (folderNameProblem(parentId, name)) return undefined
-    const folder: Folder = { id: crypto.randomUUID(), name, parentId }
+    const folder: Folder = { id: newId(), name, parentId }
     setFolders(produce((fs) => fs.push(folder)))
     addFolderToIndex(folder)
     track(folder.id, `Could not create folder "${folder.name}"`, adapter.saveFolder({ ...folder })).then((saved) => {

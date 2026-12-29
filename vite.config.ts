@@ -10,7 +10,7 @@ export default defineConfig({
     strictPort: true,
   },
   build: {
-    target: 'chrome105',
+    target: ['chrome105', 'safari16.4'],  // Mermaid's regular expressions need Safari 16.4
   },
   test: {
     environment: 'node',
