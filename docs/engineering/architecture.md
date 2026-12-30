@@ -221,6 +221,14 @@ A browser can delete a site's data by itself, so `src/sidebar/BrowserNotes.tsx` 
 
 `npm run preview:web` serves the build at `http://localhost:8787` the way Cloudflare does, headers included, and publishes nothing. A service worker needs HTTPS or `localhost`, so this doesn't work for a phone on the same Wi-Fi.
 
+### Publishing the website
+
+`npm run deploy` builds the website and puts it on the address in `wrangler.jsonc`. Nothing else publishes it, and a push to `main` doesn't. It needs access to the Cloudflare account that has the domain: sign in once with `npx wrangler login`.
+
+- **Run it in a terminal yourself, not from a script.** If the address already has a DNS record, or belongs to another Worker, Wrangler asks before replacing it only in a terminal. Elsewhere it replaces it without asking.
+- **Keep the address.** Browsers keep notes per address, so at a new one every user starts without their notes.
+- **Cloudflare can add scripts to pages,** with Rocket Loader, Email Address Obfuscation and Web Analytics. Keep them off for this address. [cloudflare-settings.md](cloudflare-settings.md) says where each one is.
+
 ### Files Mauvyne can't read (desktop)
 
 One closed file must not keep the rest of the vault shut, so the scan leaves out what it can't read, lists it with the reason, and loads everything else. Only failing to read the vault folder itself stops a load. The list has files and folders Mauvyne has no access to, and:

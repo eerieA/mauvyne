@@ -53,6 +53,16 @@ To build a standalone executable:
 cargo tauri build
 ```
 
+### Website
+
+The website is the browser version with offline support.
+
+```
+npm run preview:web
+```
+
+This builds it and serves it at `http://localhost:8787`, without publishing. To publish it, see [Publishing the website](docs/engineering/architecture.md#publishing-the-website).
+
 ## Storage
 
 | Mode | Storage | Notes location |

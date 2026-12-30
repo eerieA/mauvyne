@@ -268,3 +268,14 @@ The offline files and the security headers exist only in the website build, so r
 - With Mauvyne open, change `Export all notes` to `Export all notes 2` in `src/sidebar/BrowserNotes.tsx`, stop the command and run it again. Reload the tab, wait a few seconds and reload again. Verify the button still has its old text. Close every Mauvyne tab and window, and open it again: the new text shows, and the notes are there. Undo the change.
 - Choose **Export all notes**. Verify the zip downloads.
 - Run the desktop app. Verify it opens the vault as before.
+
+## 27. The published website
+
+After `npm run deploy`, open the published site (its address is in `wrangler.jsonc`). These steps need the published site, because installing and working offline on a phone or tablet need HTTPS.
+
+- On a computer, open the dev tools' Network tab and reload with Ctrl+Shift+R. Click the first request and verify `content-security-policy` is among the response headers. Verify the list has no requests to other sites, and the console shows no blocked scripts.
+- On an iPad in Safari and on an Android phone in Chrome, open the site and wait about half a minute, so that it can store its files. Add it to the home screen and open it from there. Verify it has its icon and opens without the browser's address bar. Leave it open for another half a minute.
+- Turn on airplane mode, with Wi-Fi off too. Write a note with a Mermaid diagram, close the app from the recent apps and open it again. Verify it opens, the note is there and the diagram shows.
+- Turn airplane mode off and choose **Export all notes**. Open the zip and verify the note is in it. On the iPad, note whether the home screen app can save the file.
+- Look at the line above the export button. Note on each device whether it says the browser may delete the notes.
+- With a note open on the device, publish a version with a visible change. Verify that the open app keeps its old text and you can go on typing. Close it from the recent apps and open it again, twice if needed: the change shows, and the notes are there.
