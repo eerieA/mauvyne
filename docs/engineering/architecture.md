@@ -205,6 +205,12 @@ After each write a tab sends a message without content, and the others read ever
 
 The browser can't upgrade the database while another tab has it open, and only the code in that older tab can let go. On `versionchange`, `giveWay` in `src/App.tsx` blocks editing, saves everything, closes the database and asks for a reload. If something can't be saved, the tab keeps the database and says why, and the newer tab asks the user to close it.
 
+### Keeping notes safe (browser)
+
+A browser can delete a site's data by itself, so `src/sidebar/BrowserNotes.tsx` asks for persistent storage once there is a note, and says so if the browser refuses. In Safari on iPhone and iPad it suggests the home screen before the first note, because the home screen app has its own storage and notes don't move there.
+
+**Export all notes** makes a zip from the notes in memory, so it includes text not saved yet (`src/lib/exportNotes.ts`). It runs on the page itself: `fflate` can also use a worker, but it starts one from a `blob:` address, which a strict Content Security Policy blocks. 2,000 notes of 5 KB took about a quarter of a second.
+
 ### Files Mauvyne can't read (desktop)
 
 One closed file must not keep the rest of the vault shut, so the scan leaves out what it can't read, lists it with the reason, and loads everything else. Only failing to read the vault folder itself stops a load. The list has files and folders Mauvyne has no access to, and:

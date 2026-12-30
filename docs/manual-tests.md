@@ -249,3 +249,12 @@ With `npm run dev`, open Mauvyne in two windows of the same browser, side by sid
 - Rename `Work` in the first, create a note and a folder, and delete them. Verify the second follows each time.
 - Turn the first window into a second tab of the other window. Type in one tab and switch to the other. Verify the text is there.
 - Do this step in a private window, because it leaves a database that Mauvyne can't open again. Open Mauvyne in two tabs there, type a word in the first, and run `indexedDB.open('mauvyne', 99)` in the dev tools console of the second. Verify both tabs say that Mauvyne was updated in another tab, and that nothing can be typed. Close the private window.
+
+## 25. Exporting notes from a browser
+
+With `npm run dev -- --host`, in a browser on a computer, on an Android phone, and on an iPad both in Safari and in the home screen app. Have notes in nested folders, an empty folder, and a note with emoji in its title and text.
+
+- Type a word in a note and choose **Export all notes** straight away. Open the zip. Verify every note is in its folder with its text, the word included, that the empty folder is there, and that the dates are when the notes were last changed. On the iPad, note whether the home screen app offers to save the file. On Android, look for the empty folder with another app than Files by Google, such as Cx File Explorer, or on a computer: Files by Google leaves empty folders out when it extracts a zip.
+- Verify the line above the button says the browser may delete the notes. (Over plain HTTP the browser can't be asked to keep them.) Open `http://localhost:3001` on the computer in Firefox, with a note: Firefox asks about storing data. Allow it and verify that part of the line goes away.
+- On an iPad, open Mauvyne in a Safari tab without notes. Verify it suggests the home screen. Create a note: the suggestion goes away. Open Mauvyne from the home screen without notes: it isn't suggested there.
+- Run the desktop app. Verify the vault's name is at the bottom of the sidebar as before, with no export button.

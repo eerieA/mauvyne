@@ -2,6 +2,7 @@ import { Component, createEffect, createMemo, createSignal, For, Index, onMount,
 import type { NotesStore } from '../lib/notes'
 import { folderChain, folderIdsWithin } from '../lib/folderPaths'
 import { searchNotes, textMatches, type Range } from '../lib/search'
+import BrowserNotes from './BrowserNotes'
 import FolderTree from './FolderTree'
 import { ContextMenu, MenuButton, type MenuPosition } from './ContextMenu'
 
@@ -304,7 +305,7 @@ const Sidebar: Component<Props> = (props) => {
         </div>
       </Show>
 
-      <Show when={props.vaultPath}>
+      <Show when={props.vaultPath} fallback={<BrowserNotes store={props.store} />}>
         {(path) => (
           <div class="sidebar-vault">
             <span class="sidebar-vault-name" title={path()}>{vaultName(path())}</span>

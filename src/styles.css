@@ -365,6 +365,31 @@ body {
 
 .sidebar-vault button:hover { color: #e0e0e0; }
 
+.browser-notes,
+.home-screen-tip {
+  padding: 0.4rem 0.5rem;
+  border-top: 1px solid #2a2a2a;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: #999;
+}
+
+.home-screen-tip { color: #c8a040; }
+
+.browser-notes button {
+  display: block;
+  background: none;
+  border: none;
+  padding: 0;
+  color: #aaa;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.browser-notes button:hover { color: #e0e0e0; }
+.browser-notes button:disabled { color: #666; cursor: default; }
+
 .new-folder-input {
   padding: 0.4rem 0.5rem;
   border-top: 1px solid #2a2a2a;
