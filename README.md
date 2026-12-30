@@ -78,4 +78,5 @@ Notes are stored as plain Markdown files. The file name is the note's title, and
 ## Developer docs
 
 - Architecture, data model, and storage internals: [docs/engineering/architecture.md](docs/engineering/architecture.md)
+- Security measures, and what to check before changing them: [docs/engineering/security.md](docs/engineering/security.md)
 - Ideas for later versions: [docs/roadmap.md](docs/roadmap.md)

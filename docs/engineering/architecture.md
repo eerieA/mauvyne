@@ -211,6 +211,16 @@ A browser can delete a site's data by itself, so `src/sidebar/BrowserNotes.tsx` 
 
 **Export all notes** makes a zip from the notes in memory, so it includes text not saved yet (`src/lib/exportNotes.ts`). It runs on the page itself: `fflate` can also use a worker, but it starts one from a `blob:` address, which a strict Content Security Policy blocks. 2,000 notes of 5 KB took about a quarter of a second.
 
+### The website build
+
+`npm run build:web` builds the website into `dist-web`. The app's code is the same as on desktop. Only the website gets the files in `web/` (icons and `_headers`), the web app manifest and a service worker, set up in `vite.config.ts` with `vite-plugin-pwa`.
+
+- **Offline:** on the first visit the service worker keeps every built file, about 5 MB, because diagrams and code colors load their files only when a note needs them. If that is interrupted, the next visit tries again.
+- **New versions** wait until every Mauvyne tab is closed. Until then an open tab, even reloaded, keeps running its own version with that version's files. Decided over switching at once, which could reload a page in the middle of editing or leave it asking for files that are gone.
+- **Headers:** `web/_headers` has the Content Security Policy, explained in [security.md](security.md).
+
+`npm run preview:web` serves the build at `http://localhost:8787` the way Cloudflare does, headers included, and publishes nothing. A service worker needs HTTPS or `localhost`, so this doesn't work for a phone on the same Wi-Fi.
+
 ### Files Mauvyne can't read (desktop)
 
 One closed file must not keep the rest of the vault shut, so the scan leaves out what it can't read, lists it with the reason, and loads everything else. Only failing to read the vault folder itself stops a load. The list has files and folders Mauvyne has no access to, and:

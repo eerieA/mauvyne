@@ -258,3 +258,13 @@ With `npm run dev -- --host`, in a browser on a computer, on an Android phone, a
 - Verify the line above the button says the browser may delete the notes. (Over plain HTTP the browser can't be asked to keep them.) Open `http://localhost:3001` on the computer in Firefox, with a note: Firefox asks about storing data. Allow it and verify that part of the line goes away.
 - On an iPad, open Mauvyne in a Safari tab without notes. Verify it suggests the home screen. Create a note: the suggestion goes away. Open Mauvyne from the home screen without notes: it isn't suggested there.
 - Run the desktop app. Verify the vault's name is at the bottom of the sidebar as before, with no export button.
+
+## 26. The website build
+
+The offline files and the security headers exist only in the website build, so run `npm run preview:web` and open `http://localhost:8787` in a browser on a computer.
+
+- Wait until the dev tools show the service worker as activated (Application > Service workers in Chrome and Edge). Press Ctrl+C in the terminal, so that the site is gone, and reload. Verify Mauvyne opens. Create a note, draw a Mermaid diagram and write a code block in Python: the diagram shows and the code has colors. Reload: the note is there.
+- In Edge or Chrome, in a normal window (not a private one), install Mauvyne with the install icon at the right end of the address bar, or from the browser's `⋯` or `⋮` menu. No message pops up by itself. Verify the installed app has its icon and opens in its own window.
+- With Mauvyne open, change `Export all notes` to `Export all notes 2` in `src/sidebar/BrowserNotes.tsx`, stop the command and run it again. Reload the tab, wait a few seconds and reload again. Verify the button still has its old text. Close every Mauvyne tab and window, and open it again: the new text shows, and the notes are there. Undo the change.
+- Choose **Export all notes**. Verify the zip downloads.
+- Run the desktop app. Verify it opens the vault as before.

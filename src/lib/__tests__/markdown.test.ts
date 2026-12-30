@@ -26,6 +26,17 @@ describe('renderer web links', () => {
   })
 })
 
+describe('renderer and HTML in a note', () => {
+  it('shows tags as text, in a line and as a block', () => {
+    expect(render('a <img src=x onerror=alert(1)>')).toBe('<p>a &lt;img src=x onerror=alert(1)&gt;</p>\n')
+    expect(render('<script>alert(1)</script>')).toBe('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>\n')
+  })
+
+  it('makes no link that runs code', () => {
+    expect(render('[a](javascript:alert(1)) <javascript:alert(1)>')).not.toContain('<a')
+  })
+})
+
 describe('renderer wikilinks', () => {
   it('links to the note the link finds and shows the link as written', () => {
     expect(render('see [[work/plan]]')).toBe('<p>see <a class="wikilink" data-note="p1">work/plan</a></p>\n')

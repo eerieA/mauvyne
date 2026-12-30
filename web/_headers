@@ -1,0 +1,4 @@
+# Sent by Cloudflare. The policy is the desktop one in src-tauri/tauri.conf.json without its Tauri
+# addresses, and with frame-ancestors, so that no other site can show Mauvyne inside its own page.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'
